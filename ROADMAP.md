@@ -21,72 +21,27 @@ EdgeForge is an independent, local-first implementation of Context Memory Path (
 - [x] Legacy CLI/storage compatibility.
 - [x] Documentation and attribution foundation.
 
-## v0.2.1 — Foundation repair
+## Research goals and release gates
 
-- [ ] Replace the static compaction result with non-destructive checkpoint integration.
-- [ ] Reuse CLI filesystem safety checks from plugin storage operations.
-- [ ] Apply `options.agents` consistently to agent transforms and session behavior.
-- [ ] Preserve the `opencode-cmp` CLI alias while making `opencode-edgeforge` primary.
-- [ ] Add explicit plugin cleanup and reload integration coverage.
-- [ ] Add an attribution and terminology test/checklist.
+[Design](docs/design/cmp.md) · [Benchmark protocol](docs/bench/protocol.md) · [210 task cards](docs/tasks/README.md)
 
-## v0.3.0 — Native context control
+**Goal:** Help a local Qwen4 35B (~3B active, experimental target; verify exact checkpoint) resume the right task, respect constraints and finish correct work after interruptions, including planning. Show incremental value over well-configured OpenCode, not just an attractive memory store.
 
-- [ ] Inspect actual outgoing model context in an isolated OpenCode runtime.
-- [ ] Prove selective message assembly without modifying persisted session history.
-- [ ] Preserve valid tool-call/tool-result pairs during filtering.
-- [ ] Measure context reduction rather than only measuring injected text.
-- [ ] Define provider-specific compatibility limits.
+**Architecture:** OpenCode owns execution and history. EdgeForge owns a recoverable path map and a bounded, request-only context projection. Start with explicit navigation and a two-path experiment, not a database.
 
-## v0.4.0 — Session graph
+**Tech Stack:** ESM, Node >=22, node:test, local Markdown. No mandatory external service, embeddings or runtime packages.
 
-- [ ] Store a hierarchical graph of task paths inside each session.
-- [ ] Define stable path IDs, parent/dependency relations, active path, and statuses.
-- [ ] Render a compact navigable session map.
-- [ ] Keep v0.2 flat notes readable and recoverable.
 
-## v0.5.0 — Waypoint engine
+**Summary.** Atomic specs reduce the size of a step; they do not preserve the reason for taking it. A planner must remember prerequisites and revisions; an executor must remember accepted evidence, constraints and the next unfinished step. Test each independently. This is not training, a promise of improved intrinsic reasoning, or a substitute for a spec runner. Robin Syihab’s Context Memory Path inspires cross-task navigation; project knowledge search is an extension, not a CMP prerequisite. See docs/research/{context-memory-path,gap-analysis,references}.md; the repo cites an excerpt, not independently reproduced results.
 
-- [ ] Define structured, interface-preserving waypoints.
-- [ ] Capture goals, artifacts, decisions, constraints, failures, evidence, and next actions.
-- [ ] Rehydrate a waypoint before loading detailed history.
-- [ ] Add human-readable Markdown and machine-readable metadata where useful.
+**Baseline.** The [baseline roadmap](https://github.com/christianmahardhika/EdgeForge/blob/ca636a6/ROADMAP.md) has 9 checked and 39 open items. v0.2: CLI start/status/archive, legacy read-only fallback, local session notes, guide, ~1,800-character note budget, static checkpoint. Discovery reported on OpenCode 2.6.4, not proof of message filtering. index.mjs pushes system text even without a note; it may supply a static compaction result when none exists. cmp.test.mjs has ten test declarations, including mocks using agents:[] for injection. package.json currently exposes only opencode-edgeforge while the guide calls opencode-cmp. These are source observations, not live failure rates.
 
-## v0.6.0 — Memory lifecycle
+**Proposed order** (all stages below unverified; fail a gate → stop that lane):
 
-- [ ] Implement `full`, `preserved`, `archived`, and `evicted` states.
-- [ ] Implement inactivity decay with configurable turn-based thresholds.
-- [ ] Enforce leaf-first/subtree-safe eviction.
-- [ ] Relocate evicted state to a recoverable local store; never silently delete it.
-
-## v0.7.0 — Navigation
-
-- [ ] Add explicit branch, return, switch, checkpoint, load, search, and restore operations.
-- [ ] Implement bounded ancestor promotion with a default horizon of three hops.
-- [ ] Implement atomic compact-then-load context swaps.
-- [ ] Add safe recovery after interrupted swaps.
-
-## v0.8.0 — Boundary detection
-
-- [ ] Define `continue`, `return`, `dependent branch`, and `independent branch` decisions.
-- [ ] Start with deterministic lexical heuristics and explicit navigation.
-- [ ] Make embedding similarity and lightweight classifiers optional.
-- [ ] Avoid speculative path switching when confidence is low.
-
-## v0.9.0 — Context optimization
-
-- [ ] Add model-aware context budgets and output reserves.
-- [ ] Track context contamination, token usage, latency, and return fidelity.
-- [ ] Compare full history, sliding window, native compaction, and CMP.
-- [ ] Keep a conservative default for small local models.
-
-## v1.0.0 — Stable CMP engine
-
-- [ ] Complete compatibility, recovery, security, and migration documentation.
-- [ ] Publish reproducible benchmark scenarios and results.
-- [ ] Define stable storage and plugin contracts.
-- [ ] Release only capabilities supported by observed evidence.
-
-## Future research
-
-CMP is cross-task context management and can compose with within-task execution frameworks such as ATG-inspired task decomposition, Context-Folding, and evidence-based verification. These are intentionally outside the core CMP milestones until path navigation and context control are proven.
+1. **0.2.0 freeze / A–B** — fingerprint host and model; capture native and unchanged plugin behavior before fixing anything. Gate: real outgoing request and comparable native summary evidence. No provider capture → unit work only.
+2. **0.2.1 repair / C** — preserve native summary, scope hooks, shared safe storage, aliases, cleanup, terminology. Gate: existing behavior outside intentional changes green, disabled = native, packed plugin works.
+3. **0.3 feasibility / D** — two explicit paths in memory. Gate: hide B detail on A return at provider boundary, prove retained history, ordered tool groups, summary compatibility and recovery. No supported surface → keep notes-only opt-in, document upstream need; no private DB edits or silent proxy rewrite. Do not build graph for a failed adapter.
+4. **0.4 graph / E → 0.5 waypoint / F** — stable map, explicit task association, constraints and evidence. Gate: A→B→A works across restart without model guessing IDs; benchmark a thin slice before expanding.
+5. **0.6 lifecycle / G → 0.7 navigation / H** — safe aging, restore, transactional switch. Gate: old or new snapshot only under injected interruption; eviction never deletes evidence.
+6. **0.8 boundaries / I** — shadow comparisons against explicit labels first. No silent path switch on low confidence; ship manual only if detection hurts. **0.9 evaluation / J–M** — collect fixtures and baselines from day one; gate release on held-out planning and execution results, not token compression alone.
+7. **1.0 / N** — publish compatibility, migration, recovery, safety, reproducibility and negative results. **Optional / O** — only after measured retrieval bottlenecks. Kiro is a future adapter with its own feasibility gate, not implied by OpenCode success.

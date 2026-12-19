@@ -2,6 +2,8 @@
 
 The available CMP paper excerpt proposes evaluation; it does not provide a completed formal benchmark. EdgeForge must report independently reproduced results.
 
+See the [paired OpenCode protocol](../bench/protocol.md) for the primary comparisons. The broader conditions below are research references, not mandatory trial arms.
+
 ## Conditions
 
 1. Local model without memory management.

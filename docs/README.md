@@ -2,6 +2,8 @@
 
 EdgeForge helps smaller local models work with sharper context through project-local, navigable memory. Its technical memory layer is called **Context Memory Path (CMP)**.
 
+[Proposed CMP design](design/cmp.md) · [OpenCode benchmark protocol](bench/protocol.md) · [Atomic tasks](tasks/README.md)
+
 ## Start here
 
 1. Read the root [README](../README.md) for installation and current features.

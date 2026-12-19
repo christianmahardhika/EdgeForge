@@ -12,7 +12,9 @@
 
 Legacy files remain read-only fallbacks.
 
-## Proposed CMP storage
+## Earlier layout proposal
+
+The [revised design](../design/cmp.md) proposes immutable Markdown snapshots instead of the multi-file layout below. Neither layout is implemented in v0.2.
 
 ```text
 .opencode/cmp/graphs/<session-key>/
