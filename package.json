@@ -1,0 +1,21 @@
+{
+  "name": "opencode-edgeforge",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.mjs",
+  "bin": {
+    "opencode-edgeforge": "./cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "index.mjs",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

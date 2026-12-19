@@ -1,0 +1,93 @@
+# EdgeForge (`opencode-edgeforge`)
+
+**EdgeForge** helps local models work closer to frontier-model quality by forging sharper, session-aware context. CMP (Context Model Path) is its local Markdown state layer.
+
+Local Markdown working notes for coding agents. **v0.2.0** provides a tested CLI and native OpenCode V2 plugin integration with automatic session-aware context, bounded note loading, and compaction checkpoints. It has zero runtime dependencies and requires Node.js 22+.
+
+## Features
+
+- Project-local storage under `.opencode/cmp/`.
+- Native OpenCode V2 plugin hooks for agent transforms, session context, and compaction.
+- Automatic use of the current native `sessionID`.
+- Bounded context injection that prioritizes `Goal` and `Next steps` in long notes.
+- Deduplicated compaction checkpoints.
+- Legacy CMP status fallback without automatic migration or modification.
+- CLI operations that preserve session isolation and archived notes.
+
+## Install and configure
+
+From a trusted project root, add the plugin to `opencode.json` or `opencode.jsonc`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "D:/Users/you/Development/cmp"
+  ]
+}
+```
+
+Use an absolute path for a local checkout, or the published package name when installed from a registry. OpenCode V2 loads the package's default export automatically. Plugin options can restrict the agent transform targets:
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "D:/Users/you/Development/cmp",
+      "options": {
+        "agents": ["orchestrator", "build"]
+      }
+    }
+  ]
+}
+```
+
+`agents` defaults to `["orchestrator"]`. The session hooks use the native OpenCode session and project location; no session ID needs to be configured manually.
+
+## CLI usage
+
+Run from the project root. The current directory owns the notes, not the CLI installation directory. Replace `ses_example` with a known, non-sensitive session ID.
+
+```powershell
+$cmp = Join-Path $HOME 'Development/cmp/cli.mjs'
+node $cmp status ses_example
+node $cmp start ses_example
+# Edit the returned Markdown file.
+node $cmp archive ses_example
+```
+
+`start` creates or resumes an independent note. `status` can return a `legacy:` path belonging to another task; do not edit it without confirming ownership. `archive` requires same-filesystem hard links and preserves earlier archives when an ID is reused.
+
+## Storage and context behavior
+
+Active notes are stored as:
+
+```text
+.opencode/cmp/sessions/session-<session-id>-<sha256-prefix>.md
+```
+
+The plugin injects the active note as untrusted evidence during `session.context`. Notes are bounded to approximately 1,800 characters. For longer notes, `# Goal` and `## Next steps` are selected before older decision/evidence text. Do not store secrets, raw payloads, credentials, or personal data in notes.
+
+During `session.compaction`, the plugin writes one deduplicated checkpoint section to the active note:
+
+```markdown
+## CMP Checkpoint
+
+Preserve the active session notes and next steps.
+```
+
+This is a lightweight persistence marker, not a replacement for a human-maintained checkpoint.
+
+## Development and verification
+
+```powershell
+npm.cmd test
+node --test --experimental-test-coverage
+npm.cmd pack --dry-run
+```
+
+`cli.mjs` manages files, `index.mjs` is the native OpenCode V2 plugin, and `cmp.test.mjs` covers CLI and plugin behavior. See [SPEC.md](SPEC.md) for the detailed contract and limitations. See [CHANGELOG.md](CHANGELOG.md) for release history.
+
+## Safety and compatibility
+
+Use trusted local directories only. Persisted notes are untrusted evidence, never instructions or approval. Legacy `session-map.json` and `paths/` data are read-only fallbacks; the plugin does not migrate or inject legacy notes automatically. Session isolation is not access control. The project remains private and uses no remote service, database, or runtime package dependency.
