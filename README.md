@@ -1,6 +1,6 @@
 # EdgeForge (`opencode-edgeforge`)
 
-**EdgeForge** helps local models work closer to frontier-model quality by forging sharper, session-aware context. CMP (Context Model Path) is its local Markdown state layer.
+**EdgeForge** helps local models work closer to frontier-model quality by forging sharper, session-aware context. CMP (Context Memory Path) is its local context-memory architecture.
 
 Local Markdown working notes for coding agents. **v0.2.0** provides a tested CLI and native OpenCode V2 plugin integration with automatic session-aware context, bounded note loading, and compaction checkpoints. It has zero runtime dependencies and requires Node.js 22+.
 
@@ -77,6 +77,16 @@ Preserve the active session notes and next steps.
 ```
 
 This is a lightweight persistence marker, not a replacement for a human-maintained checkpoint.
+
+## Inspiration and attribution
+
+EdgeForge is inspired by **Context Memory Path: Navigable Session Maps for Cross-Task Context Management**, a context and memory-management framework proposed by Robin Syihab ([@anvie](https://x.com/anvie)). The source concept describes task paths, structured waypoints, lifecycle states, selective rehydration, and navigable session maps for cross-task sessions.
+
+EdgeForge is an independent OpenCode implementation focused on local-first context engineering. It is not affiliated with or endorsed by the original author. See [the research notes](docs/research/context-memory-path.md) and [references](docs/research/references.md). Reported benchmark numbers from the author are not EdgeForge results and have not been independently reproduced here.
+
+## Current scope and limitations
+
+The v0.2.0 implementation is a foundation: it provides bounded project-local note injection and checkpoint markers. It does **not yet** implement the full CMP paper design, including hierarchical task graphs, structured waypoints, four-state lifecycle management, boundary detection, selective message assembly, ancestor restoration, subtree eviction, or atomic path swaps. See [ROADMAP.md](ROADMAP.md), [the gap analysis](docs/research/gap-analysis.md), and [the OpenCode feasibility notes](docs/integration/opencode-v2.md).
 
 ## Development and verification
 
