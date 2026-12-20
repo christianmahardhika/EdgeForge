@@ -6,8 +6,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import {
   ARMS,
@@ -15,9 +16,11 @@ import {
   buildSandboxWorkspace,
   buildTurnCommand,
   collectReport,
+  createLiveHost,
   createRunner,
   createRunWorkspace,
   generateOrder,
+  quoteWinArg,
   sandboxReachable,
   validateManifest
 } from './run.mjs'
@@ -43,15 +46,17 @@ test('K01 validateManifest blocks a missing or invalid checkpoint digest and acc
   assert.deepEqual(valid.reasons, [])
 })
 
-// K01: the frozen repo manifest has checkpointHash null, so today every live
-// run is blocked with reason 'missing-checkpoint-hash' (R5: never claim a
-// blocked run as successful). Read-only assertion against the real file.
-test("K01 today's frozen manifest blocks live trials until a digest is supplied", () => {
+// K01: the frozen repo manifest now carries a source-GGUF digest, so live
+// runs are unblocked (R5: a supplied digest is reported as such, never as a
+// blocked run). The blocking path stays covered by the synthetic cases above.
+// Read-only assertion against the real file.
+test("K01 today's frozen manifest supplies a digest and unblocks live trials", () => {
   const manifest = JSON.parse(readFileSync(join(repoRoot, 'bench', 'manifest.json'), 'utf8'))
-  assert.equal(manifest.model.checkpointHash, null, 'frozen manifest must still lack a digest')
+  assert.equal(typeof manifest.model.checkpointHash, 'string')
+  assert.ok(manifest.model.checkpointHash.length > 0, 'frozen manifest must carry a digest')
   const validation = validateManifest(manifest)
-  assert.equal(validation.ok, false)
-  assert.deepEqual(validation.reasons, ['missing-checkpoint-hash'])
+  assert.equal(validation.ok, true)
+  assert.deepEqual(validation.reasons, [])
 })
 
 // K02: seeded ordering is deterministic per seed and non-degenerate across
@@ -253,15 +258,42 @@ test('CLI invalid arguments print usage to stderr and exit 1', () => {
   assert.match(result.stderr, /usage: node bench\/run\.mjs --case S<n> --arm/)
 })
 
-// CLI with today's frozen manifest: blocked with reason, non-zero exit, no
-// crash (R5: a blocked run is never claimed as successful).
-test("CLI reports the blocked manifest reason and exits non-zero without crashing", () => {
-  const result = spawnSync(process.execPath, ['bench/run.mjs', '--case', 'S2', '--arm', 'N', '--seed', '1'], {
+// CLI blocked path: a manifest without a checkpoint digest blocks the trial
+// with a reported reason and non-zero exit (R5: a blocked run is never
+// claimed as successful). A synthetic manifest is injected via --manifest so
+// the blocked path is exercised without launching the live host; today's
+// frozen manifest passes the gate (covered by the K01 real-manifest test).
+test('CLI reports the blocked manifest reason and exits non-zero without crashing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cmp-cli-blocked-'))
+  const manifestPath = join(dir, 'manifest.json')
+  writeFileSync(manifestPath, JSON.stringify({ manifestVersion: 1, model: { selected: 'strata/x#low' } }))
+  const result = spawnSync(process.execPath, [
+    'bench/run.mjs', '--case', 'S2', '--arm', 'N', '--seed', '1', '--manifest', manifestPath
+  ], {
     cwd: repoRoot,
     encoding: 'utf8'
   })
-  assert.notEqual(result.status, 0)
+  assert.equal(result.status, 2)
   assert.match(result.stderr, /blocked/)
   assert.match(result.stderr, /missing-checkpoint-hash/)
   assert.equal(result.stdout, '', 'no report row is emitted for a blocked trial')
+  rmSync(dir, { recursive: true, force: true })
+})
+
+// K05 live host wiring: the adapter validates the pinned model before any
+// spawn, and Windows quoting preserves embedded quotes and backslashes
+// (the S10 turn-2 text contains an embedded double quote).
+test('createLiveHost rejects a missing pinned model and quoteWinArg preserves embedded quotes', () => {
+  assert.throws(
+    () => createLiveHost({ manifest: { manifestVersion: 1, model: {} }, arm: 'N' }),
+    /live-host:missing-pinned-model/
+  )
+  assert.throws(
+    () => createLiveHost({ manifest: { model: { selected: 'strata/x#low' } }, arm: {} }),
+    /live-host:invalid-arm/
+  )
+  assert.equal(quoteWinArg('plain'), '"plain"')
+  assert.equal(quoteWinArg('say "hi"'), '"say \\"hi\\""')
+  assert.equal(quoteWinArg('back\\slash'), '"back\\slash"')
+  assert.equal(quoteWinArg('say \\"hi"'), '"say \\\\\\"hi\\""')
 })

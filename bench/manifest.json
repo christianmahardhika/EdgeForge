@@ -2,6 +2,8 @@
   "manifestVersion": 1,
   "frozenAt": "2026-12-20T08:41:51+07:00",
   "frozenBy": "EdgeForge task queue execution (docs/tasks/)",
+  "reFrozenAt": "2026-12-20T13:29:45+07:00",
+  "reFrozenBy": "K01 re-freeze: supply source-GGUF checkpoint digest from prepared.json (user decision, LN-018); record tokenizer artifact (LN-018). Gate: blocked -> unblocked. Re-freeze entry appended in bench/out/trials.md.",
   "base": {
     "repo": "https://github.com/christianmahardhika/EdgeForge.git",
     "gitHead": "5905977a91ef439d6c67ca5631ba51516cf605b3",
@@ -74,11 +76,22 @@
       "created": 1797729538,
       "contextLength": 131072
     },
-    "checkpointHash": null,
-    "checkpointHashReason": "server /v1/models exposes no artifact digest; no local checkpoint file identified",
+    "checkpointHash": "sha256:c3109cebb049bed371874ba69e825f627ff6e830377875a6f02e3e143dba2900",
+    "checkpointHashReason": "source-GGUF digest recorded by the split tool (prepared.json: tool qwen4_split_gguf v1, at 2026-12-15T20:46:58, source size 15537914144). Detects upstream model substitution; the served model is a composite (trunk40 native + Q6_K_XL PLE + expert-profile-40x256.bin), so this identifies the source, not the composite. Full re-hash of the source file remains available as optional verification.",
     "quantization": "iq3_xxs (label from model id; not verified against artifact metadata)",
-    "tokenizer": null,
-    "tokenizerReason": "no tokenizer artifact available locally; token-count claims blocked until resolved (F15 diagnostic mode)"
+    "tokenizer": {
+      "path": "D:\\Users\\christianmaa\\AppData\\Local\\Strata\\Strata-data\\packs\\qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated\\tokenizer",
+      "model": "gpt2",
+      "pre": "qwen4",
+      "vocabSize": 248320,
+      "nMerges": 247587,
+      "eosTokenId": 248046,
+      "paddingTokenId": 248044,
+      "chatTemplate": "chat_template.jinja",
+      "preTokenType": "QWEN35 (llama.cpp LLAMA_VOCAB_PRE_TYPE_QWEN35)",
+      "files": ["vocab.json", "merges.txt", "tokenizer.json", "chat_template.jinja", "token_type.json"]
+    },
+    "tokenizerReason": "tokenizer artifact present locally (corrects LN-005); pure-JS BPE token counting is feasible, so token-count claims are unblocked once bench/tokenizer.mjs lands."
   },
   "sampling": {
     "variant": "low",

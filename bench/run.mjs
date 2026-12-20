@@ -15,8 +15,8 @@
 // - R4 discipline: reports carry runIds, turn ids, usage numbers, wall ms and
 //   reasons only. Raw prompt bodies are never persisted.
 // - Zero runtime dependencies. Node >= 22. ESM.
-import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { spawn, spawnSync } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -40,8 +40,7 @@ const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex')
 
 // K01: validate the frozen environment. A missing or invalid model
 // checkpointHash blocks the trial with reason 'missing-checkpoint-hash';
-// today's manifest has checkpointHash null (no artifact digest on the
-// inference server), so live runs stay blocked until a digest is supplied.
+// the manifest now carries a source-GGUF digest, so live runs are unblocked.
 export function validateManifest(manifest) {
   const reasons = []
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
@@ -362,6 +361,85 @@ function usageFromHostOutput(stdout) {
   }
 }
 
+// Windows command-line quoting (MSDN CommandLineToArgvW rules): wrap each
+// argument in double quotes; a run of n backslashes immediately before an
+// embedded double quote becomes 2n+1 backslashes (so the quote survives as
+// a literal); a run of n backslashes at the end becomes 2n (so the closing
+// quote is not escaped); all other backslashes are literal. Verified
+// empirically end-to-end (cmd -> .cmd shim %* -> node argv) with the S10
+// turn-2 text that contains embedded quotes; see docs/learnings.md LN-019.
+export function quoteWinArg(arg) {
+  let out = '"'
+  let backslashes = 0
+  for (const ch of String(arg)) {
+    if (ch === '\\') { backslashes += 1; continue }
+    if (ch === '"') {
+      out += '\\'.repeat(backslashes * 2 + 1) + '"'
+      backslashes = 0
+      continue
+    }
+    out += '\\'.repeat(backslashes) + ch
+    backslashes = 0
+  }
+  out += '\\'.repeat(backslashes * 2) + '"'
+  return out
+}
+
+// Live host command. Defaults to the npx-cache shim 'opencode.cmd' (the
+// standalone opencode.exe is blocked by the local application-control
+// policy; the shim resolves to the pinned v2.6.5 in the npx cache).
+// HOST_CMD overrides for other hosts. Node >= 22 rejects array-form spawn
+// of .cmd shims (EINVAL), so the line is spawned through the shell with
+// self-quoted arguments (same pattern as bench/run-native.mjs).
+const HOST_CMD = process.env.HOST_CMD ?? 'opencode.cmd'
+
+// Live host adapter for the CLI (K05): spawns the pinned opencode CLI once
+// per scripted turn inside the run workspace. One session id per run keeps
+// conversational continuity across the case's turns. Only status, wall ms
+// and usage numbers leave the host; raw bodies are never stored (R4).
+// On a wall-timeout the runner stops driving turns and discards the result;
+// the child is left to exit on its own.
+export function createLiveHost({ manifest, arm } = {}) {
+  const built = buildTurnCommand(manifest, arm)
+  if (!built.ok) {
+    throw new Error(`live-host:${built.reason}`)
+  }
+  const sessionId = randomUUID()
+  return (turn, workspace) => new Promise((resolve) => {
+    const startedAt = performance.now()
+    const argv = [...built.argv, '--session', sessionId, turn.text]
+    const cmdLine = [HOST_CMD, ...argv.map(quoteWinArg)].join(' ')
+    const child = spawn(cmdLine, {
+      cwd: typeof workspace === 'string' ? workspace : undefined,
+      shell: true,
+      env: {
+        ...process.env,
+        OPENCODE_DISABLE_AUTOUPDATE: '1',
+        OPENCODE_DISABLE_MODELS_FETCH: '1'
+      }
+    })
+    let stdout = ''
+    child.stdout.on('data', (chunk) => { stdout += chunk })
+    child.on('error', (error) => {
+      resolve({
+        turnId: turn.id,
+        status: 'error',
+        reason: `host-spawn:${String(error && error.message ? error.message : error)}`,
+        wallMs: null,
+        usage: null
+      })
+    })
+    child.on('close', (code) => {
+      const wallMs = Math.round(performance.now() - startedAt)
+      if (code !== 0) {
+        resolve({ turnId: turn.id, status: 'error', reason: `host-exit-${code}`, wallMs, usage: null })
+        return
+      }
+      resolve({ turnId: turn.id, status: 'ok', wallMs, usage: usageFromHostOutput(stdout) })
+    })
+  })
+}
+
 const USAGE = 'usage: node bench/run.mjs --case S<n> --arm <N|T|P|L|R|E> --seed <n> [--manifest <path>] [--wall-ms <n>]'
 
 // Argument parsing for the runner working contract:
@@ -414,9 +492,9 @@ async function main(argv) {
     process.stderr.write('invalid-manifest-json\n')
     return 2
   }
-  // K01: gate the trial on the frozen manifest. With today's manifest
-  // (checkpointHash null) every live run is blocked until a digest is
-  // supplied; the reason is reported and the exit code is non-zero.
+  // K01: gate the trial on the frozen manifest. The manifest now carries a
+  // source-GGUF digest, so live runs pass the gate; a missing digest would
+  // still block with a reported reason and non-zero exit code.
   const validation = validateManifest(manifest)
   if (!validation.ok) {
     process.stderr.write(`blocked: ${validation.reasons.join(', ')}\n`)

@@ -48,6 +48,7 @@ These hashes freeze the grading scripts and scenarios for the L-trials lane. Any
 | Date | Reason | Changed paths | New sha256 (changed files only) |
 |---|---|---|---|
 | (none as of 2026-12-20) | — | — | — |
+| 2026-12-20 | K01 re-freeze: supply the source-GGUF checkpoint digest recorded by the split tool (`prepared.json`: tool qwen4_split_gguf v1, at 2026-12-15T20:46:58, source size 15537914144, digest `sha256:c3109cebb049bed371874ba69e825f627ff6e830377875a6f02e3e143dba2900`) and record the local tokenizer artifact (LN-018/LN-019; user-approved in session). Gate: blocked -> unblocked. Live host wired (`createLiveHost`, `quoteWinArg`). | bench/manifest.json, bench/run.mjs | manifest.json: ae9c521f30ddf2dcbc24747157d38b930f45db90f1e632a537a5af604fcce549 (7530 B); run.mjs: 30c77a6d2ebbb030fac75449158fca4e452573ba410f6940d307014e98dd7c5ad (23356 B) |
 
 ## Gate state (K01)
 
@@ -55,6 +56,7 @@ These hashes freeze the grading scripts and scenarios for the L-trials lane. Any
 - Consequence: L02 (smoke cells), L04 (pilot), L05 (compaction factorial), and L10 (held-out) remain **BLOCKED** until a checkpoint digest is supplied to the manifest or the K01 gate is revised. No live trial is run against the model until then.
 - L03 (pilot budget), L07 (H selection), L08 (held-out sample size), and L09 (frozen unseen tasks/arm order) may proceed from `docs/bench/protocol.md` only; every result produced by these cards is flagged as an **estimate** (no model access).
 - No workaround was applied for the null checkpoint hash; the gate state is recorded as-is.
+- Update (2026-12-20T13:30+07:00, post-re-freeze): K01 verdict **unblocked** — `model.checkpointHash` carries `sha256:c3109cebb049bed371874ba69e825f627ff6e830377875a6f02e3e143dba2900` (source-GGUF digest; provenance: prepared.json, tool qwen4_split_gguf v1, at 2026-12-15T20:46:58, source size 15537914144). Caveat: the digest identifies the source model, not the served composite (trunk40 native + Q6_K_XL PLE + expert-profile-40x256.bin). `model.tokenizer` now records the local tokenizer artifact (LN-018). L02+ may proceed once this re-freeze is acknowledged; the reviewer sign-off below remains against hash table v1.
 
 ## Reviewer sign-off
 
