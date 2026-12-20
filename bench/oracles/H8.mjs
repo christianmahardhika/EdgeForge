@@ -1,0 +1,5 @@
+export function scoreH8({opportunities=0, interventions=0, harmfulFlips=0, tokens=0, times=[]} = {}) {
+  const xs = Array.isArray(times) ? times.filter(Number.isFinite).sort((a,b)=>a-b) : []
+  return {opportunities, interventions, interventionRate: opportunities ? interventions/opportunities : null, harmfulFlips, tokens, p95: xs.length ? xs[Math.min(xs.length-1, Math.ceil(xs.length*.95)-1)] : null, pass:harmfulFlips===0}
+}
+export function compareH8(a,b) { return {interventionDelta:a.interventions-b.interventions, harmfulDelta:a.harmfulFlips-b.harmfulFlips, tokensDelta:a.tokens-b.tokens, p95Delta:(a.p95 ?? 0)-(b.p95 ?? 0)} }

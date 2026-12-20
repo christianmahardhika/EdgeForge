@@ -1,5 +1,17 @@
 # Hypotheses and observations
 
+## Direct local M01.1 — case 0, 2026-12-20 UTC
+
+`qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated`, loopback 8080, temperature 0, output cap 2,048, timeout 120 s each. One synthetic case, fixed order raw → E → M. Same output cap, not a fixed all-in token budget. Separate from hosted and native trials.
+
+| Arm | Run ID | ID visible | Calls | Outcome | Input | Output | Total | ms |
+|---|---|---|---:|---|---:|---:|---:|---:|
+| raw | `7cd67a2f-7221-434b-ab34-844969de6f0f` | yes | 1 | exact | 1177 | 79 | 1256 | 2852 |
+| E (assisted) | `1112121c-5411-4489-afdf-8c92ce0ae867` | yes | 1 | exact | 605 | 313 | 918 | 5643 |
+| M (masked) | `0f036f36-30cf-4ee7-b9fc-4ade6304bd69` | no | 1 | abstained-id (not exact) | 586 | 175 | 761 | 3905 |
+
+All three attempts, including M, used 2,935 tokens and 12,400 ms. E used 338 fewer tokens than raw but took 2,791 ms longer. Relative to M, E added 19 input tokens to supply the missing ID, with 138 more output tokens. M returned UNKNOWN as instructed for missing strings, not a fabricated ID. This is an evidence-availability contrast, not equal-facts inference. Next control: case 2 M, where the ID remains visible in the retained tail. No uncertainty estimate from one case or claim of verified checkpoint identity, native recovery or durable repair.
+
 [Methods and replay](README.md) · [Next experiments](plan.md)
 
 ## M01 — can a short observation window replace navigation?
