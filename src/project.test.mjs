@@ -344,9 +344,14 @@ test('selected waypoint notes are emitted for active and preserved paths only', 
   assert.match(serialized, /C Old \[archived\]/)
   assert.doesNotMatch(serialized, /archived body/)
   // Deterministic order: map note, then waypoint notes, then the active tail.
+  // Injected notes carry array content (host contract, D-lane run-2), so note
+  // text is extracted from string or text-part arrays.
+  const noteText = (m) => typeof m.content === 'string' ? m.content
+    : Array.isArray(m.content) ? m.content.map((p) => (p && typeof p.text === 'string') ? p.text : '').join('\n')
+    : ''
   const messages = result.request.messages
-  const mapIndex = messages.findIndex(m => typeof m.content === 'string' && m.content.startsWith('[CMP map]'))
-  const waypointIndex = messages.findIndex(m => typeof m.content === 'string' && m.content.startsWith('[CMP waypoint A]'))
+  const mapIndex = messages.findIndex(m => noteText(m).startsWith('[CMP map]'))
+  const waypointIndex = messages.findIndex(m => noteText(m).startsWith('[CMP waypoint A]'))
   const tailIndex = messages.findIndex(m => m.id === 'm1')
   assert.ok(mapIndex >= 0 && waypointIndex > mapIndex && tailIndex > waypointIndex)
   assert.deepEqual(request, requestBefore)

@@ -235,13 +235,17 @@ export function projectRequest(request, binding) {
       const waypoint = binding.waypoints[path.id]
       if (waypoint === undefined) continue
       const body = typeof waypoint === 'string' ? waypoint : JSON.stringify(waypoint)
-      waypointNotes.push({role: 'system', content: `[CMP waypoint ${path.id}]\n${body}`})
+      // Array content (D-lane run-2): the host transforms every message
+      // content with .map, so injected parts must match the host's own
+      // message shape. String content failed every projected turn with
+      // "s.content.map is not a function".
+      waypointNotes.push({role: 'system', content: [{type: 'text', text: `[CMP waypoint ${path.id}]\n${body}`}]})
     }
   }
 
   const messages = [
     ...system,
-    {role: 'system', content: `[CMP map]\n${mapLines.join('\n')}`},
+    {role: 'system', content: [{type: 'text', text: `[CMP map]\n${mapLines.join('\n')}`}]},
     ...waypointNotes,
     ...tail,
     current
