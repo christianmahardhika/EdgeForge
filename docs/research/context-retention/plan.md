@@ -6,7 +6,7 @@
 
 ## Sources → decisions to test
 
-These are proposed adaptations, not replicated paper results. M01 and M01.1 are the only measured studies in this folder.
+These are proposed adaptations, not replicated paper results. M01 and M01.1 have hosted results. [M02–M08](series/README.md) have offline checks only; the hosted run was rate-limited.
 
 | Study | Source | What EdgeForge should take from it | Falsification or comparison |
 |---|---|---|---|

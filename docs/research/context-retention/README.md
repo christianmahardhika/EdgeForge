@@ -4,7 +4,7 @@
 
 Keep the smallest piece of evidence needed to resume a task, not necessarily the latest tool output. In four paired fixtures, keeping the export audit ID matched raw history on exact calls while using **36.6% fewer input tokens** on average. Repeating the goal did not rescue a missing ID. This is a reason to test evidence selection, not proof that a graph or plugin beats OpenCode.
 
-[Results and hypotheses](results.md) · [Research plan and sources](plan.md) · [EdgeForge design](../../design/cmp.md) · [Native evaluation protocol](../../bench/protocol.md)
+[M02–M08 mechanism checks](series/README.md) · [M01 results and hypotheses](results.md) · [Research plan and sources](plan.md) · [EdgeForge design](../../design/cmp.md) · [Native evaluation protocol](../../bench/protocol.md)
 
 ## What is reproducible here?
 
