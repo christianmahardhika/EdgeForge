@@ -3,7 +3,7 @@
 // Synthetic fixtures only: explicit string markers and synthetic message ids.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {projectRequest} from './project.mjs'
+import {projectRequest, computeBudget, applyBudget} from './project.mjs'
 
 // Synthetic A-B-A fixture. Ownership is decided exclusively by message id:
 // A owns m1-m3 and m7-m10, B owns m4-m6. System messages are host envelope

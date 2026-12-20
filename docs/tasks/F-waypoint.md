@@ -12,10 +12,10 @@
 - [x] **F08** | `src/waypoint.mjs` | Record failed check fingerprint ⇒ same failed action flagged
 - [x] **F09** | `src/waypoint.mjs` | Require passing evidence for done ⇒ prose alone insufficient
 - [x] **F10** | `src/waypoint.mjs` | Render note as bounded untrusted data ⇒ no approval derived from note
-- [ ] **F11** | `src/project.mjs` | Compute residual budget ⇒ subtract each reserved field once
-- [ ] **F12** | `src/project.mjs` | Pin mandatory fields ⇒ overflow explicit, no truncation
-- [ ] **F13** | `src/project.mjs` | Drop oldest optional exchange ⇒ no partial tool group
-- [ ] **F14** | `src/project.mjs` | Deduplicate repeated fact IDs ⇒ one visible instance
-- [ ] **F15** | `src/project.mjs` | Disable budget claims without tokenizer ⇒ diagnostic mode reported
+- [x] **F11** | `src/project.mjs` | Compute residual budget ⇒ subtract each reserved field once
+- [x] **F12** | `src/project.mjs` | Pin mandatory fields ⇒ overflow explicit, no truncation
+- [x] **F13** | `src/project.mjs` | Drop oldest optional exchange ⇒ no partial tool group
+- [x] **F14** | `src/project.mjs` | Deduplicate repeated fact IDs ⇒ one visible instance
+- [x] **F15** | `src/project.mjs` | Disable budget claims without tokenizer ⇒ diagnostic mode reported
 - [ ] **F16** | `index.mjs` | Feed committed waypoint into projection ⇒ one active waypoint on wire
 - [ ] **F17** | `bench/out/slice.md` | Replay S2 after restart ⇒ correct UTC action, B absent or stop

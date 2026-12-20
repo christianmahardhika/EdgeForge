@@ -288,3 +288,29 @@ export function projectRequest(request, binding) {
   ]
   return {request: {...request, messages}, bypass: null}
 }
+
+export function computeBudget({context, outputReserve = 0, hostEnvelope = 0, safetyMargin = 0, mandatory = {}, optional = {}, tokenizer = null} = {}) {
+  const values = [context, outputReserve, hostEnvelope, safetyMargin]
+  if (values.some(value => !Number.isFinite(value) || value < 0)) return {ok: false, reason: 'bad-budget-input'}
+  const available = context - outputReserve - hostEnvelope - safetyMargin
+  const mandatoryTotal = Object.values(mandatory).reduce((sum, value) => sum + (Number.isFinite(value) && value >= 0 ? value : 0), 0)
+  const diagnostics = {available, mandatory: mandatoryTotal, optional: Object.values(optional).reduce((sum, value) => sum + (Number.isFinite(value) && value >= 0 ? value : 0), 0), tokenizer: tokenizer ? 'counted' : 'diagnostic'}
+  if (mandatoryTotal > available) return {ok: false, reason: 'budget-overflow:mandatory', diagnostics}
+  return {ok: true, reason: null, diagnostics}
+}
+
+export function applyBudget({mandatory = {}, optional = [], available = 0, tokenizer = null} = {}) {
+  if (!Number.isFinite(available) || available < 0) return {items: [], bypass: 'bad-budget-input'}
+  const mandatoryTotal = Object.values(mandatory).reduce((sum, value) => sum + value, 0)
+  if (mandatoryTotal > available) return {items: [], bypass: 'budget-overflow:mandatory'}
+  const seen = new Set()
+  const items = optional.filter(item => {
+    if (!item || (item.id && seen.has(item.id))) return false
+    if (item?.id) seen.add(item.id)
+    return true
+  })
+  let total = mandatoryTotal + items.reduce((sum, item) => sum + (item.cost ?? 0), 0)
+  while (total > available && items.length) total -= items.pop().cost ?? 0
+  if (total > available) return {items: [], bypass: 'budget-overflow:mandatory'}
+  return {items, bypass: null, diagnostic: tokenizer ? 'tokenizer-counted' : 'diagnostic-no-tokenizer'}
+}
