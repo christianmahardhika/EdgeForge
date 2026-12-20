@@ -42,6 +42,7 @@ export default {
         kind: 'compaction',
         at: new Date().toISOString(),
         sessionID: event.sessionID,
+        agent: event.agent,
         eventKeys: Object.keys(event),
         hasResult: Boolean(event.result),
         resultKeys: event.result && typeof event.result === 'object' ? Object.keys(event.result) : null,
