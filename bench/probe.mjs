@@ -33,7 +33,21 @@ export default {
         systemParts: Array.isArray(event.system) ? event.system.length : null,
         tools: Array.isArray(event.tools) ? event.tools.length : null,
         messages: Array.isArray(event.messages)
-          ? event.messages.map(message => ({ id: message?.id ?? null, role: message?.role ?? null }))
+          ? event.messages.map(message => ({
+              id: message?.id ?? null,
+              role: message?.role ?? null,
+              // D-lane addition (additive): envelope shape per message — the
+              // field allowlist of src/project.mjs is what the projection
+              // validates live (LN-014 risk), so record field keys and the
+              // content kind. Existing keys are unchanged.
+              fields: message && typeof message === 'object' ? Object.keys(message) : null,
+              contentKind: message
+                ? (typeof message.content === 'string' ? 'string'
+                  : Array.isArray(message.content) ? 'array'
+                  : message.content === null ? 'null'
+                  : message.content === undefined ? 'undefined' : typeof message.content)
+                : null
+            }))
           : null
       })
     })
