@@ -7,4 +7,4 @@
 - [x] **I03** | `src/boundary.mjs` | Recognize dependent cue ⇒ child suggestion only
 - [x] **I04** | `src/boundary.mjs` | Recognize independent cue ⇒ root suggestion only
 - [x] **I05** | `src/boundary.mjs` | Abstain on ambiguous title ⇒ no state mutation
-- [ ] **I06** | `bench/out/boundary.md` | Compare predictions to blinded labels ⇒ confusion counts and abstentions reported
+- [x] **I06** | `bench/out/boundary.md` | Compare predictions to blinded labels ⇒ confusion counts and abstentions reported
