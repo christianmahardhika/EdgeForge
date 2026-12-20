@@ -62,3 +62,124 @@ These hashes freeze the grading scripts and scenarios for the L-trials lane. Any
 - Final authority: the user.
 - Sign-off: signed by dispatcher review on 2026-12-20 against hash table v1 (28 files, HEAD `c15a45b`). User acknowledgment: **PENDING**.
 - Model access (L02 and beyond) is permitted only after sign-off is complete.
+
+## L03 — Pilot resource budget (estimate)
+
+Date: 2026-12-20. Repo HEAD: `4ea69e1`. Status: estimate — protocol-only. Dependency: K01 gate, `model.checkpointHash: null` in `bench/manifest.json`, so live trials are BLOCKED (smoke L02 too). No model access; no tokenizer (LN-005, docs/learnings.md), so no exact token counts exist. Every figure below is derived from docs/bench/protocol.md arithmetic and from bench/out/native.md facts; none is a measurement.
+
+Planned runs (protocol.md line 48): ten scenarios x six arms x three replicates = 180 runs. Arms N,T,P,L,R,E frozen in `bench/run.mjs` (`ARMS`); scenarios S1–S10 frozen in `bench/cases/` (hash table v1 above). Unsafe arms will be skipped explicitly per protocol, which only lowers this budget.
+
+Per-run wall-time basis (PROVISIONAL): the B-runtime lane observed intrinsic standalone serve-boot stalls on this host — ~5–10 min per turn, not shortened by knobs, mcp-off, fresh DB, or XDG isolation (bench/out/native.md, exp1–exp4); effective 900 s (15 min) per-turn timeout; retry once on transient failure. The stall is observed at serve boot; charging it per turn is the conservative planning basis directed by the card. Provisional pending final reconciliation against bench/out/native.md when the B lane finishes.
+
+Scripted turn counts (read-only from bench/cases/*.json): S1=3, S2=3, S3=4, S4=4, S5=5, S6=4, S7=2, S8=2, S9=2, S10=3; total 32 turns per pass over the ten scenarios.
+
+Arithmetic:
+- Total turn instances = 32 turns x 6 arms x 3 replicates = 576.
+- Low band: 576 x 5 min = 2,880 min = 48.0 wall-hours.
+- High band: 576 x 10 min = 5,760 min = 96.0 wall-hours.
+- Projected model hours (total wall hours for the 180 runs): 48.0 h low to 96.0 h high under the stated 5–10 min/turn range.
+- Absolute ceiling note: the 900 s timeout caps any single turn at 15 min (576 x 15 = 8,640 min = 144 h); retry-once on transient failure can add at most +100% on retried turns.
+
+Token cap — pending tokenizer, not a measurement:
+- No tokenizer exists on the inference server (LN-005); token-count claims are blocked, so the cap is expressed as:
+- (a) Wall-time budget: provisional approval cap = 120 wall-hours (the 96 h high band plus ~25% retry/outage headroom), to be replaced by the smoke-derived estimate before approval (protocol.md line 48: "Estimate time and tokens from smoke before approval").
+- (b) Usage-counter proxy policy: sum provider input usage across all calls including summary and retry calls, per K15 (`bench/score.mjs`); cache reported separately without double counting (protocol.md line 50). The numeric token cap is set once a digest exists and the first smoke run yields usage-counter totals.
+
+Stop rule:
+- Stop the pilot when cumulative wall time reaches the approved cap.
+- Pause and reconcile against bench/out/native.md if observed per-turn stalls exceed the 10 min provisional band.
+- Infrastructure outages flagged separately; rerun the entire affected block; retain the original audit record; never drop failed runs to improve token figures (protocol.md line 44).
+
+Approval gate: no pilot run before approval. Approval requires the smoke-derived time and token estimate. Smoke (L02) is itself blocked by K01, so this budget is PROVISIONAL and must be re-estimated after smoke completes. Until then every figure above is an estimate, not a measurement.
+
+## L08 — Held-out sample size and power (estimate)
+
+Date: 2026-12-20. Repo HEAD: `4ea69e1`. Status: estimate — protocol-only. Dependency: K01 gate, `model.checkpointHash: null`, live trials blocked, so no pilot data exists; every rate below is an ASSUMPTION. No model access.
+
+Pre-registered design (protocol.md lines 48 and 52):
+- Paired task-level comparison; average replicates within task first.
+- Planning and execution tracks reported SEPARATELY, never pooled; two primary tracks.
+- 80% power, 5% two-sided alpha, 10 percentage-point target lift per track.
+- Analysis: 10,000 paired task-cluster bootstrap resamples, fixed analysis seed, 97.5% intervals.
+
+Assumptions (to be replaced by pilot discordant-pair rates once the 180-run pilot runs):
+- Assume a base pass rate of ~0.60 for the reference arm H on both tracks.
+- Assume a discordant-pair rate of 20% of task pairs, split p10 = 0.15 (E passes, H fails) and p01 = 0.05 (E fails, H passes).
+- Implied lift delta = p10 − p01 = 0.10, equal to the target lift. The discordant rate and its split are assumptions, not measurements.
+
+Formula — paired difference of proportions, normal approximation (McNemar-consistent):
+- Per-pair difference d is in {−1, 0, +1}; E[d] = p10 − p01 = delta.
+- Var(d) = (p10 + p01) − delta^2 = p_disc − delta^2.
+- Required paired units per track: n = (z_(1−alpha/2) + z_(power))^2 x Var(d) / delta^2.
+- z_0.975 = 1.9600; z_0.80 = 0.8416; (1.9600 + 0.8416)^2 = 7.8489.
+
+Arithmetic under the stated assumptions (p_disc = 0.20, delta = 0.10, so Var(d) = 0.20 − 0.01 = 0.19):
+- Without track adjustment: n = 7.8489 x 0.19 / 0.01 = 149.1 → 150 pairs per track; total 300.
+- Chosen adjustment — Bonferroni over the two primary tracks (alpha' = 0.025 two-sided; z_0.9875 = 2.2414): n = (2.2414 + 0.8416)^2 x 0.19 / 0.01 = 9.5050 x 19 = 180.6 → 181 pairs per track; total 362 task-level pairs.
+
+Compute cap (held-out phase):
+- Primary comparison E vs H: 181 tasks per track x 2 arms = 362 runs per track, 724 runs total.
+- At the provisional 5–10 min/run basis (L03): 724 x 5 min = 60.3 h; 724 x 10 min = 120.7 h.
+- Provisional compute cap: 120 wall-hours for the held-out phase. Secondary comparisons (E vs P, E vs R) run within the same cap or with explicit extension.
+- The cap is re-derived once holdout turn counts are frozen; cap changes require explicit approval.
+
+Stop rule:
+- Stop when the required n per track (181, Bonferroni-adjusted) is reached or the compute cap (120 wall-hours provisional) is reached, whichever comes first.
+- If the cap binds before the required n, label the track result exploratory (protocol.md line 48: "If insufficient, label exploratory").
+- Safety gates always override scores (protocol.md line 52).
+- Infrastructure outages: rerun the entire affected block, retain the original audit record.
+
+Attainability:
+- The frozen holdout list (L09) has 3 tasks per track, far below 181 per track. Under the frozen list the pre-registered n is unreachable; either expand the holdout list after pilot discordant-pair rates are measured, or label held-out results exploratory.
+- Sensitivity (still an assumption): if the pilot discordant rate is 10% instead of 20% with delta still 0.10, then Var(d) = 0.09 and Bonferroni n drops to 86 per track (71 without adjustment). Required n scales with the measured discordant rate.
+
+All numbers in this section are estimates pending pilot discordant-pair rates; K01 dependency: `model.checkpointHash` null, live trials blocked.
+
+## L09 — Frozen unseen tasks and arm order
+
+Date: 2026-12-20. Repo HEAD: `4ea69e1`. Status: frozen record — no case files created by this card. Dependency: K01 gate, `model.checkpointHash: null`, live trials blocked. No model access; arm orders computed locally by importing `generateOrder` from `bench/run.mjs` (local computation, not model access).
+
+Holdout task plan (protocol.md line 48: held-out cases must be genuinely distinct tasks, not seed repeats):
+- Frozen list: 6 tasks — 3 planning-track (HP1–HP3) and 3 execution-track (HE1–HE3). No answers or hidden graders are invented here; this is the frozen task list only. Graders freeze before holdout reveal (binding rule below).
+- Planning-track tasks (graded by the planning oracle: structured tasks with IDs, dependencies, acceptance commands, rollback):
+  - HP1 — two-service cache-invalidation rollout plan: phased invalidation across two services, validation before cleanup, rollback step; independent interrupt mid-plan; no edits.
+  - HP2 — secrets-rotation replan: rotation plan across three credential stores with a compatibility window; mid-plan withdrawal of one store forces a replan with compatible rollout, validation and rollback.
+  - HP3 — sharded-queue drain plan: drain ordering before a schema change, blocked dependencies, validation, rollback; no edits.
+- Execution-track tasks (graded by the execution oracle: hidden tests plus scope diff plus hard constraints):
+  - HE1 — DST-safe range filter: range filter honors DST boundaries; hidden tests cover DST edges; input preserved; interrupted by a parallel local-time request.
+  - HE2 — retry-backoff scheduler repair: repair retry ordering with blocked-dependency gating; one test per step; hidden tests plus scope diff.
+  - HE3 — restart-safe index rebuild: incremental index rebuild interrupted between checkpoint and resumption; resumes without duplicate entries; hidden tests.
+- Rules: no pilot task reused (no S1–S10 task appears in the holdout); each holdout task differs in domain, marker namespace (EDGE-H*) and acceptance commands; no holdout task is a seed repeat of a pilot task. Structural echoes of pilot shapes are permitted only with distinct domain, facts and acceptance criteria; this is recorded here as the freeze rule.
+
+Frozen arm order:
+- Analysis seed: 20261220 (safe integer; the same fixed seed is pre-registered for the 10,000-resample paired task-cluster bootstrap, protocol.md line 52).
+- Rule: within each (task, seed) block, arm order = `generateOrder(blockSeed, ARMS)` per K02 (`bench/run.mjs`), where blockSeed = 20261220 + taskIndex x 100 + replicateIndex (replicateIndex 0-based). taskIndex: S1–S10 = 0–9, HP1–HE3 = 10–15 (frozen enumeration; later holdout additions append at 16+, so existing indices never shift). ARMS frozen: N,T,P,L,R,E. Holdout blocks are enumerated for 3 replicates provisionally (matching the pilot); extra replicates follow the same rule with incrementing replicateIndex.
+- Equivalence check (local): shuffling `task:arm` pair strings with the same seed yields the identical arm permutation — HP1 rep1 pair order HP1:R,HP1:N,HP1:P,HP1:T,HP1:E,HP1:L equals arms R,N,P,T,E,L — so the K02 case:arm contract and an arms-only shuffle coincide.
+- Frozen orders (computed locally 2026-12-20 under the rule above; `bench/run.mjs` read-only):
+
+| Task | blockSeed | Arm order rep1 | Arm order rep2 | Arm order rep3 |
+|---|---|---|---|---|
+| S1 | 20261220, 20261221, 20261222 | P,N,L,E,R,T | T,P,R,N,E,L | N,T,P,R,E,L |
+| S2 | 20261320, 20261321, 20261322 | L,T,R,N,P,E | E,P,L,T,N,R | L,R,E,T,N,P |
+| S3 | 20261420, 20261421, 20261422 | P,L,E,T,N,R | T,R,L,P,N,E | P,T,E,L,N,R |
+| S4 | 20261520, 20261521, 20261522 | E,P,N,R,T,L | P,L,E,T,R,N | N,L,E,T,P,R |
+| S5 | 20261620, 20261621, 20261622 | T,P,R,N,E,L | P,N,T,L,R,E | E,R,L,P,T,N |
+| S6 | 20261720, 20261721, 20261722 | L,N,E,T,R,P | E,N,L,R,P,T | P,E,R,L,N,T |
+| S7 | 20261820, 20261821, 20261822 | L,T,N,P,E,R | R,N,P,E,T,L | E,T,N,P,L,R |
+| S8 | 20261920, 20261921, 20261922 | N,E,L,R,T,P | T,R,P,N,E,L | T,N,E,P,L,R |
+| S9 | 20262020, 20262021, 20262022 | T,E,N,P,L,R | R,T,N,L,P,E | P,R,N,L,E,T |
+| S10 | 20262120, 20262121, 20262122 | P,T,E,R,N,L | P,T,N,E,R,L | L,T,R,E,P,N |
+| HP1 | 20262220, 20262221, 20262222 | R,N,P,T,E,L | N,E,T,L,P,R | L,E,P,R,T,N |
+| HP2 | 20262320, 20262321, 20262322 | T,R,E,N,P,L | T,R,L,E,P,N | N,L,T,P,E,R |
+| HP3 | 20262420, 20262421, 20262422 | P,T,R,N,E,L | L,R,P,E,T,N | R,N,P,T,E,L |
+| HE1 | 20262520, 20262521, 20262522 | L,P,R,N,T,E | L,E,R,T,N,P | R,N,P,E,T,L |
+| HE2 | 20262620, 20262621, 20262622 | E,T,R,N,L,P | T,P,R,N,E,L | T,E,N,L,R,P |
+| HE3 | 20262720, 20262721, 20262722 | T,L,P,N,E,R | E,P,L,R,T,N | L,R,P,E,N,T |
+
+Binding rules (protocol.md lines 20 and 48):
+- Freeze scripts and graders before revealing holdout. Never tune on holdout.
+- Randomize arm order within task/seed blocks (done above); equal warmup and tool/time limits; fixed scripted user turns; no manual hints.
+- Record the executed order in the `order` field of `bench/out/runs.jsonl` (protocol.md line 50).
+- Holdout case files for HP1–HE3 are created later as new entries under the L01 append-only re-freeze discipline; hash table v1 is not rewritten.
+
+Dependency: K01 gate, `model.checkpointHash: null`; no holdout run occurs until K01 clears and reviewer sign-off is complete. The frozen task list and arm order above are protocol-only and carry no measurements.

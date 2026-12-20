@@ -103,6 +103,13 @@ Rules for this log:
 - **Observed:** `bench/out/trials.md` freezes 28 files (10 cases, 10 oracles, score.mjs, run.mjs, observe.mjs, manifest.json, index/cli/storage/package.json) at HEAD `c15a45b`, baseline `5905977`. Four spot-check hashes re-computed independently — all match. Re-freeze table is append-only (empty at v1). K01 gate recorded as blocked (`missing-checkpoint-hash`): L02/L04/L05/L10 BLOCKED until a checkpoint digest exists; L03/L07/L08/L09 may proceed as protocol-only estimates. Reviewer sign-off: dispatcher-signed, user acknowledgment PENDING — model access only after sign-off.
 - **Impact:** any later edit to a frozen file requires a re-freeze entry; the B-runtime lane's live run (B09–B16) does not touch the frozen surface, so no re-freeze is expected from it.
 
+## LN-017 — L estimation cards landed; held-out power is currently unreachable under the frozen list
+
+- Cards: L03, L08, L09 (done as estimates/freezes, no model access). L02/L04/L05/L06/L07/L10/L11 remain gated on K01 + pilot data. Date: 2026-12-20.
+- **Observed:** `bench/out/trials.md` appended (append-only; prior sections byte-identical, verified via git diff — only a trailing newline added). L03: 180 planned runs, 576 turn instances, 48–96 wall-hours (5–10 min/turn, provisional from B-2 boot-stall facts), 144 h timeout ceiling, 120 h provisional approval cap; token cap deferred (LN-005, no tokenizer) and expressed as wall-time + K15 usage-counter policy. L08: paired McNemar-consistent sizing under ASSUMED discordant rate 20% (p10=0.15/p01=0.05), delta 0.10 → n=150/track unadjusted, **181/track with Bonferroni** (pre-registered); compute cap 120 h. L09: analysis seed **20261220**, holdout HP1–HP3 (planning) + HE1–HE3 (execution), arm order = `generateOrder(blockSeed, ARMS)` with `blockSeed = seed + taskIndex×100 + replicateIndex`; 4 orders spot-check-recomputed against the frozen table — all match.
+- **Key finding:** the frozen holdout list has only 3 tasks per track, far below the pre-registered 181/track — held-out power is UNREACHABLE under the current list. Either expand the holdout after pilot discordant-pair rates are measured, or label held-out results exploratory (protocol line 48). This is recorded so no one later treats the 3-task list as adequately powered.
+- **Impact:** L03/L08/L09 are honest pre-registrations pending a checkpoint digest; every figure is flagged estimate/assumption. The 3-vs-181 gap is the binding constraint for any later GO decision on held-out evidence.
+
 ## LN-015 — Runner and scorer landed; live trials blocked by design until a checkpoint digest exists
 
 - Cards: K01–K22 (all done). Date: 2026-12-20.
