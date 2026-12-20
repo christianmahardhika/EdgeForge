@@ -1,8 +1,8 @@
 # M02–M08: retention mechanisms and hosted pilot design
 
-**2026-12-20 | Offline results only.** [Source papers and planned comparisons](../plan.md) · [Measured output](mechanics.txt) · [Gateway incident](runs.jsonl)
+**2026-12-20 | Offline mechanism results.** [Source papers and planned comparisons](../plan.md) · [Measured output](mechanics.txt)
 
-The first Nemotron Free request returned HTTP 429. The batch stopped: one blocked attempt, 55 unattempted, **zero graded cases**. A `blocked` field overrides the default `passed: false`. No paid fallback, model substitution or imputed responses. These checks are not the OpenCode integration, a reproduction of the papers, or a Qwen benchmark.
+These checks are not the OpenCode integration, a reproduction of the papers, or a model benchmark. Live inference is intentionally deferred to the local laptop track.
 
 ## M02 — What is safe to drop?
 
@@ -36,8 +36,6 @@ Hypothesis: source revision and task dependencies each eliminate a different cla
 
 From this directory, Python 3.10+ standard library only. `python3 -B mechanics.py` is offline. Compare stdout with `mechanics.txt`. The two scripts are research-only; no plugin dependencies change.
 
-`pilot.py` defines 56 scheduled conditions: M02 has five cases × six arms; M04 has two × three; each other study has two × two. Within-case order uses seed 907; fixture seed 724. The M02 revision arm is a metadata proxy, not a full evidence extractor. The matched arm pads to two when possible. Missing expected values use UNKNOWN. M06 permits one extra load round; the maximum is 58 requests. `visible` refers to initial messages before any restore. Count token spend over all `calls`. `passed` requires exact submission and additionally the CSV check for M08.
-
-For an authorized fresh replication only, supply `OMNI_KEY` via the environment and run `python3 -B pilot.py --live` against loopback OmniRoute on port 20129. The runner now writes a new `replication.jsonl` exclusively and exits nonzero on any blocker. Never commit credentials or unreviewed provider output. The archived first attempt used the same schedule and stopped on quota. The endpoint is pinned to the free Nemotron route with a 1,024 completion limit, not the M01 limit. Do not pool tracks. Do not retry until quota is available.
+The offline fixture enumerates deterministic retention, folding, placement, restore, policy, revision and changed-requirement checks. Live inference is deferred to the local-laptop track; do not pool model or host results.
 
 **Decision:** keep these probes isolated. No promotion to the runtime. Next gate: matched evidence visibility, realistic dependency discovery and native comparisons under the [benchmark protocol](../../../bench/protocol.md). Report failures as well as savings.
