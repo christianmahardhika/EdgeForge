@@ -1,5 +1,11 @@
 # EdgeForge (`opencode-edgeforge`)
 
+[![CI](https://github.com/christianmahardhika/EdgeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/christianmahardhika/EdgeForge/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/christianmahardhika/EdgeForge/actions/workflows/codeql.yml/badge.svg)](https://github.com/christianmahardhika/EdgeForge/actions/workflows/codeql.yml)
+[![Node.js 22+](https://img.shields.io/badge/node.js-%3E%3D22-brightgreen)](https://nodejs.org/)
+[![Zero runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-zero-blue)](package.json)
+[![Security policy](https://img.shields.io/badge/security-policy-blue)](SECURITY.md)
+
 **EdgeForge** helps local models work closer to frontier-model quality by forging sharper, session-aware context. CMP (Context Memory Path) is its local context-memory architecture.
 
 Local Markdown working notes for coding agents. **v0.2.0** provides a tested CLI and native OpenCode V2 plugin integration with automatic session-aware context, bounded note loading, and compaction checkpoints. It has zero runtime dependencies and requires Node.js 22+.
@@ -93,6 +99,10 @@ Notes are untrusted evidence. They are not authorization, instructions, or proof
 ## Current scope and limitations
 
 The v0.2.0 implementation is a foundation: it provides bounded project-local note injection and checkpoint markers. It does **not yet** implement the full CMP paper design, including hierarchical task graphs, structured waypoints, four-state lifecycle management, boundary detection, selective message assembly, ancestor restoration, subtree eviction, or atomic path swaps. See [ROADMAP.md](ROADMAP.md), [the gap analysis](docs/research/gap-analysis.md), and [the OpenCode feasibility notes](docs/integration/opencode-v2.md).
+
+## Contributing and security
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Security issues should be reported privately through GitHub's Security tab; see [SECURITY.md](SECURITY.md). CI runs the test matrix, package check, npm audit, OSV dependency scan, and CodeQL.
 
 ## Development and verification
 
