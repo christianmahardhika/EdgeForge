@@ -4,16 +4,16 @@
 
 - [ ] **D01** | `bench/out/hooks.md` | Prove mutable request surface with synthetic marker ⇒ stop projection lane if absent
 - [ ] **D02** | `bench/out/hooks.md` | Verify stable public IDs across reload ⇒ stop if path binding ambiguous
-- [ ] **D03** | `src/project.mjs` | Map explicit fixture IDs to A or B ⇒ unmapped IDs trigger bypass
-- [ ] **D04** | `src/project.mjs` | Group one assistant call and result ⇒ one indivisible exchange
-- [ ] **D05** | `src/project.mjs` | Group parallel results by call ID ⇒ all retained in provider order
-- [ ] **D06** | `src/project.mjs` | Reject incomplete group ⇒ original request untouched
-- [ ] **D07** | `src/project.mjs` | Reject unknown provider metadata shape ⇒ bypass with reason
-- [ ] **D08** | `src/project.mjs` | Project A from immutable A-B-A fixture ⇒ no B detail and original deep-equal
-- [ ] **D09** | `src/project.mjs` | Keep current request exactly once ⇒ ordered after selected tail
-- [ ] **D10** | `src/project.mjs` | Keep host instructions and tools ⇒ unchanged required envelope
-- [ ] **D11** | `src/project.mjs` | Detect unscoped mixed summary ⇒ no isolation claim; bypass
-- [ ] **D12** | `index.mjs` | Connect experimental projection behind opt-in ⇒ default off, fixture route only
+- [x] **D03** | `src/project.mjs` | Map explicit fixture IDs to A or B ⇒ unmapped IDs trigger bypass
+- [x] **D04** | `src/project.mjs` | Group one assistant call and result ⇒ one indivisible exchange
+- [x] **D05** | `src/project.mjs` | Group parallel results by call ID ⇒ all retained in provider order
+- [x] **D06** | `src/project.mjs` | Reject incomplete group ⇒ original request untouched
+- [x] **D07** | `src/project.mjs` | Reject unknown provider metadata shape ⇒ bypass with reason
+- [x] **D08** | `src/project.mjs` | Project A from immutable A-B-A fixture ⇒ no B detail and original deep-equal
+- [x] **D09** | `src/project.mjs` | Keep current request exactly once ⇒ ordered after selected tail
+- [x] **D10** | `src/project.mjs` | Keep host instructions and tools ⇒ unchanged required envelope
+- [x] **D11** | `src/project.mjs` | Detect unscoped mixed summary ⇒ no isolation claim; bypass
+- [x] **D12** | `index.mjs` | Connect experimental projection behind opt-in ⇒ default off, fixture route only
 - [ ] **D13** | `bench/out/hooks.md` | Inspect A return at provider boundary ⇒ A present and B detail absent
 - [ ] **D14** | `bench/out/hooks.md` | Compare stored IDs against native append control ⇒ no extra drift
 - [ ] **D15** | `bench/out/hooks.md` | Repeat with parallel tools ⇒ no orphan or reordered groups

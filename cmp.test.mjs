@@ -296,3 +296,73 @@ test('C12/C16 manifest ships shared storage and both bins', () => {
   assert.equal(manifest.bin['opencode-edgeforge'], './cli.mjs')
   assert.equal(manifest.bin['opencode-cmp'], './cli.mjs')
 })
+
+const projectionFixture = () => ({
+  active: 'A',
+  paths: [
+    {id: 'A', title: 'Export', state: 'full', messageIds: ['m1', 'm2', 'm3', 'm5']},
+    {id: 'B', title: 'Docs', state: 'preserved', messageIds: ['m4']}
+  ]
+})
+const projectionMessages = () => [
+  {role: 'user', content: 'A-UTC requirement', id: 'm1'},
+  {role: 'assistant', content: null, tool_calls: [{id: 'c1', type: 'function', function: {name: 'read_tz', arguments: '{}'}}], id: 'm2'},
+  {role: 'tool', tool_call_id: 'c1', content: 'A-DETAIL-TZ', id: 'm3'},
+  {role: 'user', content: 'B-TZ detour', id: 'm4'},
+  {role: 'user', content: 'CURRENT-REQUEST', id: 'm5'}
+]
+
+test('D12 default-off leaves the context hook output in the pre-D12 shape', async () => {
+  let callback
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:'project'}})
+  const messages = projectionMessages()
+  const event={sessionID:'ses_A',agent:'custom',system:[],messages,tools:{},options:{}}
+  await callback(event)
+  // Pre-D12 shape: the session note is injected and nothing else changes.
+  assert.equal(event.system.length, 1)
+  assert.match(event.system[0].text, /session ID/)
+  assert.equal(event.messages, messages)
+  assert.deepEqual(event.messages, projectionMessages())
+})
+
+test('D12 opt-in projection applies for allowed agents only', async () => {
+  let callback
+  await plugin.setup({options:{agents:['custom'],projection:{binding:projectionFixture()}},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:'project'}})
+  const allowedEvent={sessionID:'ses_A',agent:'custom',system:[],messages:projectionMessages(),tools:{},options:{}}
+  await callback(allowedEvent)
+  const serialized = JSON.stringify(allowedEvent.messages)
+  assert.match(serialized, /\[CMP map\]/)
+  assert.match(serialized, /A-UTC requirement/)
+  assert.doesNotMatch(serialized, /B-TZ detour/)
+  assert.equal(allowedEvent.messages[allowedEvent.messages.length - 1].content, 'CURRENT-REQUEST')
+  assert.ok(allowedEvent.system.some(part => /session ID/.test(part.text)))
+  // A disallowed agent keeps the untouched event shape.
+  const otherEvent={sessionID:'ses_A',agent:'other',system:[],messages:projectionMessages(),tools:{},options:{}}
+  await callback(otherEvent)
+  assert.equal(otherEvent.system.length, 0)
+  assert.deepEqual(otherEvent.messages, projectionMessages())
+})
+
+test('D12 projection bypass leaves the event untouched and logs the reason', async () => {
+  const binding = projectionFixture()
+  binding.paths[0].messageIds = ['m1', 'm2', 'm3'] // m5 becomes unmapped
+  const lines=[]
+  const original=console.error
+  console.error=(...args)=>{lines.push(args.join(' '))}
+  try {
+    let callback
+    await plugin.setup({options:{agents:['custom'],projection:{binding}},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:'project'}})
+    const messages = projectionMessages()
+    const event={sessionID:'ses_A',agent:'custom',system:[],messages,tools:{},options:{}}
+    await callback(event)
+    assert.deepEqual(event.messages, projectionMessages())
+    assert.ok(lines.some(line => /unmapped-id:m5/.test(line)), lines.join('\n'))
+  } finally {
+    console.error=original
+  }
+})
+
+test('D12 a malformed projection option is rejected at setup', async () => {
+  await assert.rejects(plugin.setup({options:{agents:['custom'],projection:true},agent:{transform:()=>Promise.resolve()},session:{hook:async()=>{}},location:{directory:'project'}}), /projection/)
+  await assert.rejects(plugin.setup({options:{agents:['custom'],projection:{}},agent:{transform:()=>Promise.resolve()},session:{hook:async()=>{}},location:{directory:'project'}}), /projection/)
+})

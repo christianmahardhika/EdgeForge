@@ -83,3 +83,16 @@ Rules for this log:
 - **Observed:** static `event.result` assignment removed from the compaction hook (native summary now runs; supplied result preserved by identity); hooks gated on `typeof event.agent === 'string' && ids.includes(event.agent)`; shared `storage.mjs` guards (`validId`/`dir`/`file`) now serve both CLI and plugin; guide text switched to `opencode-edgeforge` with `opencode-cmp` kept as alias bin; SPEC.md corrected to "Context Memory Path" with citation, no performance attribution. `npm test` 10/10 → 33/33 (cmp 24 + bench 9). `npm pack` now ships 6 files including `storage.mjs`.
 - **Deviation noted:** cli.mjs usage message still prints `opencode-cmp` (C11 mandated zero behavior change; alias bin keeps it truthful). SPEC documents `opencode-edgeforge` as primary.
 - **Impact:** R2 scoping (empty allowlist = hooks off) and R5 bypass-with-reason are now unit-proven. D lane may build `src/project.mjs` projection on top; C20/C21 close when B-2 delivers runtime replay.
+
+## LN-013 — Three parallel lanes with disjoint file scopes
+
+- Cards: process record (B-2, D-unit, J). Date: 2026-12-20.
+- **Observed:** after the C commit (`1027a79`), three lanes run concurrently with non-overlapping ownership: B-2 runtime differential (bench/run-native.mjs, bench/probe.mjs, bench/out/native.md — frozen L arm re-pinned to `git show 5905977` after HEAD moved); D-unit D03–D12 (src/project.mjs, src/project.test.mjs, index.mjs, cmp.test.mjs — C gate satisfied); J fixtures/oracles J01–J20 (bench/cases/, bench/oracles/ — queue permits J after A, independent of C–I).
+- **Impact:** each lane is verified separately on completion; commits stay per-section. K (metrics/runner) waits for J's case schema; D-runtime (D01/D02/D13–D18) waits for B-2's harness results.
+
+## LN-014 — J fixtures and D-unit projection landed; case schema frozen for K
+
+- Cards: J01–J20 (done), D03–D12 (done); D01/D02/D13–D18 remain runtime-pending. Date: 2026-12-20.
+- **Observed:** `npm test` 33 → 90 (cmp 28 incl. 4 D12 tests, bench 9, oracles 38, project 15), ~2.1s, verified independently. Case schema frozen: `{schema:1, scenarioId, title, protocolRef, summary, setup, turns[{id,role,text}], facts{mustRetain,mustExpose,mustExclude,nextAction}, expectedObservations}` — no grader verdict or expected raw output embedded; every required marker is introduced by a scripted turn (test-asserted). Projection API frozen: `projectRequest(request, binding) → {request, bypass}`; pure, zero mutation (structuredClone-verified); bypass reasons enumerated (`unmapped-id:`, `incomplete-group:`, `unknown-envelope:`, `mixed-summary`, etc.). D12: plugin option `projection: {binding}`, default OFF = byte-identical behavior; bypass leaves event untouched and logs reason only (R5).
+- **Risk noted:** the projection's message-field allowlist (`role/content/id/name/tool_calls/tool_call_id/metadata/refusal`) is strict; real host context-hook messages may carry extra fields and would bypass with `unknown-envelope:<index>`. That is correct R5 behavior, but D13–D18 runtime inspection must check which fields the real host sends before claiming selective mode is viable.
+- **Impact:** the K lane can build runner/scorer against the frozen case schema. C20/C21 still await B-2's runtime replay.
