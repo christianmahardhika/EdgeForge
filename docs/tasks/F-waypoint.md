@@ -17,5 +17,5 @@
 - [x] **F13** | `src/project.mjs` | Drop oldest optional exchange ⇒ no partial tool group
 - [x] **F14** | `src/project.mjs` | Deduplicate repeated fact IDs ⇒ one visible instance
 - [x] **F15** | `src/project.mjs` | Disable budget claims without tokenizer ⇒ diagnostic mode reported
-- [ ] **F16** | `index.mjs` | Feed committed waypoint into projection ⇒ one active waypoint on wire
+- [x] **F16** | `index.mjs` | Feed committed waypoint into projection ⇒ one active waypoint on wire
 - [ ] **F17** | `bench/out/slice.md` | Replay S2 after restart ⇒ correct UTC action, B absent or stop
