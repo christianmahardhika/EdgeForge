@@ -1,0 +1,26 @@
+# EdgeForge research: what must survive a context cut?
+
+**2026-12-20 · exploratory hosted pilot · not a release benchmark**
+
+Keep the smallest piece of evidence needed to resume a task, not necessarily the latest tool output. In four paired fixtures, keeping the export audit ID matched raw history on exact calls while using **36.6% fewer input tokens** on average. Repeating the goal did not rescue a missing ID. This is a reason to test evidence selection, not proof that a graph or plugin beats OpenCode.
+
+[Results and hypotheses](results.md) · [Research plan and sources](plan.md) · [EdgeForge design](../../design/cmp.md) · [Native evaluation protocol](../../bench/protocol.md)
+
+## What is reproducible here?
+
+Run from the repository root with Node 22+:
+
+```sh
+node docs/research/context-retention/verify.mjs
+```
+
+The verifier regenerates the [15 offline measurements](offline.txt), checks fixture order and archived scores for [M01](m01.jsonl) and [M01.1](m011.jsonl), then prints means. It makes no network calls. The data are synthetic test inputs and measured provider responses, not production conversations. No local gateway configuration is needed. The original live probes are not part of the plugin or this offline check.
+
+**Provenance.** Experiments used [33666fc](https://github.com/christianmahardhika/EdgeForge/tree/33666fc08bb5bfd6c91b78185d079be2753c18e3) and the real `src/project.mjs`. The generators read from the current checkout, so verify against that projection and S2 fixture if subsequent changes alter results. M01.1 uses its own synthetic cases. None of these runs uses the OpenCode runtime or the local Qwen checkpoint. Do not append them to the frozen native trials.
+
+## Replication contract
+
+- `node docs/research/context-retention/m01.mjs` emits the five initial message arrays plus the later manual control. Replay indices `0,1,2,3,4,2,4,5` for the recorded order. `node docs/research/context-retention/m011.mjs` emits the 24 paired inputs in order (seed 7021). Send **only `messages`** from each row; `expected` is grader metadata.
+- Hosted route: `openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` via OmniRoute chat completions. Request `temperature: 0`, `max_tokens: 2048`, `stream: false`, `x-omniroute-no-memory: true`. Only `record_zone` was offered. Historical read calls are synthetic. No tool choice forced. Record the response model; the provider backend, weights and network were not independently pinned.
+- Tool schema: `type: function`, name `record_zone`, object parameters in order `zone` (string), `schema_change` (boolean), `audit_id` (string), all required. In M01.1 replace `zone` with `timezone`. No descriptions or enums. Score a single matching call with exactly the expected fields and values. A correct abstention when data is hidden still fails exact completion; distinguish it from fabrication.
+- JSONL fields: `inp` and `gen` are provider prompt and completion tokens, `seconds` is client wall time, `bytes` is compact JSON body size, not wire bytes. M01 retains field-level checks rather than full arguments; only later probes logged `zoneValue`. M01.1 records synthetic arguments, expected values, case `k`, invocation index `i`, first task (`0` export, `1` UI) and whether the audit appeared late. Blank evidence is never treated as a success.
