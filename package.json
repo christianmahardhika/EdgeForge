@@ -5,11 +5,13 @@
   "type": "module",
   "exports": "./index.mjs",
   "bin": {
-    "opencode-edgeforge": "./cli.mjs"
+    "opencode-edgeforge": "./cli.mjs",
+    "opencode-cmp": "./cli.mjs"
   },
   "files": [
     "cli.mjs",
     "index.mjs",
+    "storage.mjs",
     "CHANGELOG.md"
   ],
   "scripts": {

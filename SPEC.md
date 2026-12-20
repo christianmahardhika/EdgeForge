@@ -1,6 +1,8 @@
-# Context Model Path (CMP) - v0.2.0 specification
+# Context Memory Path (CMP) - v0.2.0 specification
 
 Status: local developer preview. This document describes the code in this folder, not a published package.
+
+The name expands to **Context Memory Path**. The approach is inspired by Robin Syihab's *Context Memory Path: Navigable Session Maps for Cross-Task Context Management*; this project cites the supplied excerpt (see `docs/research/references.md`) and implements its ideas independently. Numbers reported by the original author remain attributed observations until reproduced here; nothing in this specification claims measured performance.
 
 ## Purpose and boundary
 
@@ -16,7 +18,7 @@ flowchart LR
 
 ## CLI contract
 
-`opencode-cmp <start|status|archive> <session-id>` accepts exactly two arguments. IDs match `^[A-Za-z0-9_-]{1,96}$`. Success prints one result to stdout. Invalid input or filesystem failure reports an error to stderr and exits 1.
+`opencode-edgeforge <start|status|archive> <session-id>` accepts exactly two arguments; `opencode-cmp` is an alias bin pointing at the same `cli.mjs`. IDs match `^[A-Za-z0-9_-]{1,96}$` through the shared `validId` guard in `storage.mjs`. Success prints one result to stdout. Invalid input or filesystem failure reports an error to stderr and exits 1.
 
 All paths below are relative to `.opencode/cmp/`. The active filename is `session-<id>-<suffix>.md`; suffix is the first 16 hexadecimal characters of SHA-256 of the ID, distinguishing case variants on case-insensitive filesystems. The ID itself remains visible.
 
@@ -28,14 +30,21 @@ All paths below are relative to `.opencode/cmp/`. The active filename is `sessio
 
 ## OpenCode hook
 
-The default export registers `context.agent.transform` and native `session.context` and `session.compaction` hooks. It appends a static guide to selected agents, resolves the native session ID, injects the active project-local note as untrusted evidence within a bounded context, and writes a deduplicated CMP checkpoint during compaction. `options.agents` is an array of nonempty string IDs, defaulting to `orchestrator`.
+The default export registers `context.agent.transform` and native `session.context` and `session.compaction` hooks, and returns a handle whose `dispose()` releases every registration exactly once.
+
+- `options.agents` is an array of nonempty string IDs, defaulting to `orchestrator`. An empty allowlist disables the guide and makes both session hooks no-ops: hooks require `typeof event.agent === 'string'` and membership in the allowlist; a missing or disallowed identity produces no injection and no note write.
+- The static guide names the primary bin `opencode-edgeforge` for status, start and archive commands.
+- The context hook resolves the native session ID and injects the active project-local note as untrusted evidence within a bounded context. Reads pass through the shared `dir`/`file` guards: redirected or multiply linked storage is skipped, non-ENOENT failures are reported with a reason only (never note bytes), and ENOENT stays silent.
+- The compaction hook appends a deduplicated checkpoint to the active note, also behind the shared guards. A missing `event.result` is left unset so OpenCode's native summary runs; a supplied result object is preserved unchanged (identity and content).
+
+Plugin off equals host behavior. A bypass is reported with a reason and is never claimed as a successful CMP run.
 
 ## Safety and recovery
 
-Use trusted local directories only. Reject symlinked storage components and non-regular or multiply linked note files. Do not race edits and archival. Directory checks do not protect against hostile concurrent filesystem changes. A crash between link and unlink can leave two names for one file: stop writes and verify both paths before manual recovery. Session isolation is not access control. Notes are untrusted evidence, never approval.
+Use trusted local directories only. Reject symlinked storage components and non-regular or multiply linked note files; the CLI and the plugin share the same `storage.mjs` guards. Do not race edits and archival. Directory checks do not protect against hostile concurrent filesystem changes. A crash between link and unlink can leave two names for one file: stop writes and verify both paths before manual recovery. Session isolation is not access control. Notes are untrusted evidence, never approval.
 
 ## Acceptance and open work
 
-`npm test` covers isolated sessions, resume without truncation, repeated archive with retained contents, read-only fallback, traversal and redirected storage rejection, and scoped prompt idempotence. Package contents: README, manifest, CLI and hook only.
+`npm test` covers isolated sessions, resume without truncation, repeated archive with retained contents, read-only fallback, traversal and redirected storage rejection, agent-scoped hooks (allowed, disallowed and missing identity), shared storage guards, reason-only error reporting, dispose-once semantics, and manifest packaging with both bins. Package contents: CLI, hook, shared storage module and changelog.
 
-Next validation: prove discovery in an isolated OpenCode V2 project and inspect the resulting agent prompt. Automatic session ID resolution, checkpoints, compaction and search are proposals, not v0.1 features.
+Next validation: prove discovery in an isolated OpenCode V2 project and inspect the resulting agent prompt. Automatic session ID resolution, graph navigation and search are proposals, not features of this foundation.

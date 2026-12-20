@@ -70,3 +70,16 @@ Rules for this log:
 - Cards: A08, A10 (support); unblocks live portions of B and L. Date: 2026-12-20.
 - **Observed:** `http://127.0.0.1:8080/v1/chat/completions` answered a minimal prompt: `finish_reason: stop`, usage `in=29 out=24`, `reasoning_content` present.
 - **Impact:** live trials are executable; OpenAI-compatible usage counters exist (B04 can read real usage); the model emits reasoning content even at minimal settings — compaction and summary flows must account for reasoning tokens.
+
+## LN-011 — Section A and B-unit commits pushed; pushed state independently verified
+
+- Cards: A01–A13, B01–B08 (commit boundary). Date: 2026-12-20.
+- **Observed:** commits `cefcd28` (Section A freeze artifacts) and `1d18d3a` (observer + unit tests) pushed to origin/main. HEAD-state verification via isolated clone of the pushed commit: 19/19 tests pass (~1.5s).
+- **Impact:** committed state is green independent of the in-progress C lane (working tree edits to cmp.test.mjs) and B-2 runtime lane. Lanes continue on top; each section commit remains the verification boundary.
+
+## LN-012 — Foundation repair landed; compaction result ownership is the key fix
+
+- Cards: C01–C19 (C20/C21 unit-proven, runtime replay pending B10/B12/B16). Date: 2026-12-20.
+- **Observed:** static `event.result` assignment removed from the compaction hook (native summary now runs; supplied result preserved by identity); hooks gated on `typeof event.agent === 'string' && ids.includes(event.agent)`; shared `storage.mjs` guards (`validId`/`dir`/`file`) now serve both CLI and plugin; guide text switched to `opencode-edgeforge` with `opencode-cmp` kept as alias bin; SPEC.md corrected to "Context Memory Path" with citation, no performance attribution. `npm test` 10/10 → 33/33 (cmp 24 + bench 9). `npm pack` now ships 6 files including `storage.mjs`.
+- **Deviation noted:** cli.mjs usage message still prints `opencode-cmp` (C11 mandated zero behavior change; alias bin keeps it truthful). SPEC documents `opencode-edgeforge` as primary.
+- **Impact:** R2 scoping (empty allowlist = hooks off) and R5 bypass-with-reason are now unit-proven. D lane may build `src/project.mjs` projection on top; C20/C21 close when B-2 delivers runtime replay.

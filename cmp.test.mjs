@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync, linkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import plugin from './index.mjs'
+import {validId, dir, file} from './storage.mjs'
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'cmp-'))
@@ -72,7 +74,7 @@ test('plugin includes active CMP note within context budget', async t => {
   const active=run('start','ses_A')
   writeFileSync(join(cwd,active),'# Goal\n\nShip feature\n\n## Next steps\nTest it\n')
   let callback
-  await plugin.setup({options:{agents:[]},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:cwd}})
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:cwd}})
   const event={sessionID:'ses_A',agent:'custom',system:[],messages:[],tools:{},options:{}}
   await callback(event)
   assert.match(event.system[0].text,/Ship feature/)
@@ -80,7 +82,7 @@ test('plugin includes active CMP note within context budget', async t => {
 })
 test('plugin registers compaction hook for checkpoint compatibility', async () => {
   const calls=[]
-  await plugin.setup({options:{agents:[]},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, callback)=>calls.push(name)},location:{directory:'project'}})
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, callback)=>calls.push(name)},location:{directory:'project'}})
   assert.deepEqual(calls, ['context','compaction'])
 })
 test('plugin persists compaction checkpoint in the active note', async t => {
@@ -88,8 +90,8 @@ test('plugin persists compaction checkpoint in the active note', async t => {
   const active=run('start','ses_A')
   writeFileSync(join(cwd,active),'# Goal\n\nShip feature\n')
   let compact
-  await plugin.setup({options:{agents:[]},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, callback)=>{if(name==='compaction') compact=callback}},location:{directory:cwd}})
-  const event={sessionID:'ses_A',messages:[],system:[],options:{}}
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, callback)=>{if(name==='compaction') compact=callback}},location:{directory:cwd}})
+  const event={sessionID:'ses_A',agent:'custom',messages:[],system:[],options:{}}
   await compact(event)
   assert.match(readFileSync(join(cwd,active),'utf8'), /CMP Checkpoint/) 
 })
@@ -98,7 +100,7 @@ test('plugin prioritizes goal and next steps under context budget', async t => {
   const active=run('start','ses_A')
   writeFileSync(join(cwd,active), `# Goal\n\nImportant goal\n\n## Decisions\n\n${'old '.repeat(700)}\n\n## Next steps\n\nImportant next\n`)
   let callback
-  await plugin.setup({options:{agents:[]},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:cwd}})
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:cwd}})
   const event={sessionID:'ses_A',agent:'custom',system:[],messages:[],tools:{},options:{}}
   await callback(event)
   assert.match(event.system[0].text,/Important goal/)
@@ -109,8 +111,8 @@ test('plugin does not duplicate identical checkpoints', async t => {
   const {cwd,run}=fixture(t)
   const active=run('start','ses_A')
   let callback
-  await plugin.setup({options:{agents:[]},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='compaction') callback=f}},location:{directory:cwd}})
-  const event={sessionID:'ses_A',messages:[],system:[],options:{}}
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='compaction') callback=f}},location:{directory:cwd}})
+  const event={sessionID:'ses_A',agent:'custom',messages:[],system:[],options:{}}
   await callback(event); await callback(event)
   const content=readFileSync(join(cwd,active),'utf8')
   assert.equal(content.split('## CMP Checkpoint').length,2)
@@ -127,5 +129,170 @@ test('plugin awaits native transform registration', async () => {
   const draft={get:id=>id==='custom'?agent:null,update:(id,f)=>{assert.equal(id,'custom');f(agent)}}
   hook(draft); hook(draft)
   assert.match(agent.system,/^existing/)
-  assert.equal(agent.system.split('opencode-cmp status').length,2)
+  assert.equal(agent.system.split('opencode-edgeforge status').length,2)
+})
+test('C01 compaction hook leaves a missing result unset so the native summary runs', async t => {
+  const {cwd,run}=fixture(t)
+  const active=run('start','ses_A')
+  writeFileSync(join(cwd,active),'# Goal\n\nShip feature\n')
+  let compact
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, callback)=>{if(name==='compaction') compact=callback}},location:{directory:cwd}})
+  const event={sessionID:'ses_A',agent:'custom',messages:[],system:[],options:{}}
+  await compact(event)
+  assert.equal(event.result,undefined)
+  assert.match(readFileSync(join(cwd,active),'utf8'),/CMP Checkpoint/)
+})
+test('C02 compaction hook preserves a supplied result by identity and content', async () => {
+  let compact
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, callback)=>{if(name==='compaction') compact=callback}},location:{directory:'project'}})
+  const supplied={summary:'native summary',lastCutoff:3}
+  const event={sessionID:'ses_A',agent:'custom',messages:[],system:[],options:{}}
+  event.result=supplied
+  await compact(event)
+  assert.equal(event.result,supplied)
+  assert.deepEqual(event.result,{summary:'native summary',lastCutoff:3})
+})
+test('C04 empty agents allowlist leaves the agent system unchanged', async () => {
+  const agent={system:'existing'}
+  await plugin.setup({options:{agents:[]},agent:{transform:f=>{
+    const draft={get:id=>id==='custom'?agent:null,update:(id,f)=>f(agent)}
+    f(draft)
+    return Promise.resolve()
+  }},session:{hook:async (name, callback)=>{}},location:{directory:'project'}})
+  assert.equal(agent.system,'existing')
+})
+test('C05 context hook skips an agent outside the allowlist', async t => {
+  const {cwd}=fixture(t)
+  let callback
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:cwd}})
+  const event={sessionID:'ses_A',agent:'other',system:[],messages:[],tools:{},options:{}}
+  await callback(event)
+  assert.equal(event.system.length,0)
+})
+test('C06 compaction hook skips an agent outside the allowlist', async t => {
+  const {cwd,run}=fixture(t)
+  const active=run('start','ses_A')
+  writeFileSync(join(cwd,active),'# Goal\n\nShip feature\n')
+  let compact
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='compaction') compact=f}},location:{directory:cwd}})
+  const event={sessionID:'ses_A',agent:'other',messages:[],system:[],options:{}}
+  await compact(event)
+  assert.doesNotMatch(readFileSync(join(cwd,active),'utf8'),/CMP Checkpoint/)
+})
+test('C07 hooks skip when the agent identity is missing', async t => {
+  const {cwd,run}=fixture(t)
+  const active=run('start','ses_A')
+  writeFileSync(join(cwd,active),'# Goal\n\nShip feature\n')
+  let contextCallback,compact
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') contextCallback=f;if(name==='compaction') compact=f}},location:{directory:cwd}})
+  const contextEvent={sessionID:'ses_A',system:[],messages:[],tools:{},options:{}}
+  await contextCallback(contextEvent)
+  assert.equal(contextEvent.system.length,0)
+  const compactEvent={sessionID:'ses_A',messages:[],system:[],options:{}}
+  await compact(compactEvent)
+  assert.doesNotMatch(readFileSync(join(cwd,active),'utf8'),/CMP Checkpoint/)
+})
+test('C18 every registration is disposed exactly once across reloads', async () => {
+  for (let round=0;round<2;round++) {
+    const disposed=[]
+    const agent={system:'existing'}
+    const handle=await plugin.setup({options:{agents:['custom']},agent:{transform:f=>{
+      f({get:id=>id==='custom'?agent:null,update:(id,f)=>f(agent)})
+      return Promise.resolve({dispose:async()=>{disposed.push('transform')}})
+    }},session:{hook:async name=>({dispose:async()=>{disposed.push(name)}})},location:{directory:'project'}})
+    await handle.dispose()
+    assert.deepEqual(disposed.slice().sort(),['compaction','context','transform'])
+  }
+})
+test('C08 storage id validator rejects traversal and long ids', () => {
+  assert.equal(validId('ses_A'), true)
+  assert.equal(validId('a'.repeat(96)), true)
+  assert.equal(validId('../escape'), false)
+  assert.equal(validId('a'.repeat(97)), false)
+  assert.equal(validId(''), false)
+  assert.equal(validId('ses A'), false)
+  assert.equal(validId('ses.A'), false)
+  assert.equal(validId(undefined), false)
+  assert.equal(validId(5), false)
+})
+test('C09 storage dir check rejects redirected parents', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'cmp-'))
+  t.after(() => rmSync(cwd, {recursive:true, force:true}))
+  const outside = mkdtempSync(join(tmpdir(), 'cmp-outside-'))
+  t.after(() => rmSync(outside, {recursive:true, force:true}))
+  assert.equal(dir(join(cwd,'fresh'), true), true)
+  assert.equal(dir(join(cwd,'fresh'), false), true)
+  assert.equal(dir(join(cwd,'missing'), false), false)
+  symlinkSync(outside, join(cwd,'linked'), 'junction')
+  assert.throws(() => dir(join(cwd,'linked'), false), /Unsafe CMP directory/)
+  assert.throws(() => dir(join(cwd,'linked'), true), /Unsafe CMP directory/)
+})
+test('C10 storage file check rejects symlink and multiply linked paths', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'cmp-'))
+  t.after(() => rmSync(cwd, {recursive:true, force:true}))
+  writeFileSync(join(cwd,'real.md'),'x')
+  assert.equal(file(join(cwd,'real.md')), true)
+  assert.equal(file(join(cwd,'missing.md')), false)
+  mkdirSync(join(cwd,'dirpath'))
+  symlinkSync(join(cwd,'dirpath'), join(cwd,'asfile'), 'junction')
+  assert.throws(() => file(join(cwd,'asfile')), /Unsafe or multiply linked CMP file/)
+  linkSync(join(cwd,'real.md'), join(cwd,'hard.md'))
+  assert.throws(() => file(join(cwd,'hard.md')), /Unsafe or multiply linked CMP file/)
+})
+test('C13 note read rejects redirected storage', async t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'cmp-'))
+  t.after(() => rmSync(cwd, {recursive:true, force:true}))
+  const outside = mkdtempSync(join(tmpdir(), 'cmp-outside-'))
+  t.after(() => rmSync(outside, {recursive:true, force:true}))
+  const suffix = createHash('sha256').update('ses_A').digest('hex').slice(0,16)
+  mkdirSync(join(outside,'cmp','sessions'), {recursive:true})
+  writeFileSync(join(outside,'cmp','sessions',`session-ses_A-${suffix}.md`), '# Goal\n\nREDIRECTED-SECRET\n')
+  symlinkSync(outside, join(cwd,'.opencode'), 'junction')
+  let callback
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:cwd}})
+  const event={sessionID:'ses_A',agent:'custom',system:[],messages:[],tools:{},options:{}}
+  await callback(event)
+  assert.equal(event.system.length, 1)
+  assert.match(event.system[0].text, /session ID/)
+  assert.doesNotMatch(event.system[0].text, /REDIRECTED-SECRET/)
+})
+test('C14 checkpoint append rejects redirected storage', async t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'cmp-'))
+  t.after(() => rmSync(cwd, {recursive:true, force:true}))
+  const outside = mkdtempSync(join(tmpdir(), 'cmp-outside-'))
+  t.after(() => rmSync(outside, {recursive:true, force:true}))
+  const suffix = createHash('sha256').update('ses_A').digest('hex').slice(0,16)
+  const note1 = `session-ses_A-${suffix}.md`
+  writeFileSync(join(outside, note1), 'SENTINEL')
+  mkdirSync(join(cwd,'.opencode','cmp'), {recursive:true})
+  symlinkSync(outside, join(cwd,'.opencode','cmp','sessions'), 'junction')
+  let compact
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='compaction') compact=f}},location:{directory:cwd}})
+  const event={sessionID:'ses_A',agent:'custom',messages:[],system:[],options:{}}
+  await compact(event)
+  assert.equal(readFileSync(join(outside,note1),'utf8'), 'SENTINEL')
+})
+test('C15 non-ENOENT storage error is reported with reason only', async t => {
+  const {cwd,run}=fixture(t)
+  const active=run('start','ses_A')
+  writeFileSync(join(cwd,active),'# Goal\n\nSECRET-NOTE-BYTES\n')
+  linkSync(join(cwd,active), join(cwd,'dupe.md'))
+  const lines=[]
+  const original=console.error
+  console.error=(...args)=>{lines.push(args.join(' '))}
+  t.after(()=>{console.error=original})
+  let callback
+  await plugin.setup({options:{agents:['custom']},agent:{transform:()=>Promise.resolve()},session:{hook:async (name, f)=>{if(name==='context') callback=f}},location:{directory:cwd}})
+  const event={sessionID:'ses_A',agent:'custom',system:[],messages:[],tools:{},options:{}}
+  await callback(event)
+  assert.ok(lines.length>=1)
+  assert.match(lines.join('\n'), /Unsafe or multiply linked CMP file/)
+  assert.doesNotMatch(lines.join('\n'), /SECRET-NOTE-BYTES/)
+  assert.doesNotMatch(event.system[0].text, /SECRET-NOTE-BYTES/)
+})
+test('C12/C16 manifest ships shared storage and both bins', () => {
+  const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+  assert.ok(manifest.files.includes('storage.mjs'))
+  assert.equal(manifest.bin['opencode-edgeforge'], './cli.mjs')
+  assert.equal(manifest.bin['opencode-cmp'], './cli.mjs')
 })
