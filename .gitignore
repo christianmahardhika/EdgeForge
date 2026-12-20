@@ -1,4 +1,5 @@
 node_modules/
 .opencode/cmp/
 *.tgz
+bench/out/runs.jsonl
 coverage/

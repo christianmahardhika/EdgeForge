@@ -1,0 +1,72 @@
+# Learnings log
+
+Durable learnings from executing the EdgeForge task queue ([docs/tasks/](tasks/README.md)).
+
+Rules for this log:
+
+- Append entries; never rewrite history.
+- Each entry cites its card(s), date, evidence source, and impact.
+- Separate **observed** (runtime/test evidence) from **documented** (source text) from **inferred**.
+
+## LN-001 — Host version drift: v2.6.4 -> v2.6.5
+
+- Cards: A03. Date: 2026-12-20.
+- **Observed:** installed OpenCode is v2.6.5 (`@opencode/cli@2.6.5`, native binary served from an npx cache). Earlier plugin discovery was verified on v2.6.4.
+- **Impact:** manifest pins 2.6.5; plugin load and hook behavior must be re-verified on this build before host trials. D01 remains the runtime feasibility gate.
+
+## LN-002 — Context hook can mutate the outgoing assembly (documented)
+
+- Cards: A04, feeds D01. Date: 2026-12-20.
+- **Documented:** `session.hook("context", ...)` receives `system`, `messages`, `tools`, `options` as mutable fields; `sessionID`/`agent` are readonly. "Changes affect only the outgoing model call, not persisted history or configuration." Multiple plugins run in registration order.
+- **Inferred:** selective message assembly (removing irrelevant path messages without touching persisted history) is architecturally supported by the V2 API surface.
+- **Impact:** D01 must still prove it at runtime (marker visibility, tool-pair integrity, reload stability). Documentation alone is not verification.
+
+## LN-003 — Compaction `result` suppresses the native summary (documented)
+
+- Cards: A05, feeds C01. Date: 2026-12-20.
+- **Documented:** in `session.hook("compaction", ...)`, setting `event.result` "records the compaction yourself and skips the model call"; OpenCode appends its summary prompt after hooks run. Result fields: `summary`, optional `native`, `metadata`, `tokens`.
+- **Observed (source):** current `index.mjs` always sets a static checkpoint result, so the native model summary never runs.
+- **Impact:** C01 fix direction confirmed: leave `result` unset when there is no EdgeForge checkpoint to contribute; preserve a supplied summary object untouched (C02).
+
+## LN-004 — History read API and ordering (documented + gap)
+
+- Card: A06. Date: 2026-12-20.
+- **Documented:** plugin context is a server client; `ctx.session.context({ sessionID })` reads session messages; `ctx.session.list/get` exist; message metadata is read-only inside hook copies.
+- **Gap:** ordering guarantees for `session.context` are not explicit in the docs; persisted-ID stability across a native return must be verified at runtime (B15).
+- **Impact:** B15 digest baseline is the proof target for "history untouched" claims.
+
+## LN-005 — No checkpoint hash or tokenizer on the inference server
+
+- Cards: A08, A09. Date: 2026-12-20.
+- **Observed:** `http://127.0.0.1:8080/v1/models` reports id `qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated`, owned_by `strata`, status `loaded`, context 131072 — no artifact digest, no tokenizer info.
+- **Impact:** `checkpointHash: null` (reason recorded); quantization `iq3_xxs` is a model-id label claim only; **token-count claims are blocked** until a tokenizer is available — benchmarks run in diagnostic mode (F15), counting markers, usage counters, and wall time instead of exact tokens.
+
+## LN-006 — Limit discrepancy between host config and server
+
+- Card: A11. Date: 2026-12-20.
+- **Observed:** host config model limit output 16384 vs server max output 131064; context agrees at 131072. Compaction `auto: true`, `buffer: 16384`.
+- **Impact:** effective output cap follows the lower host value; budget math (F11) must use host-configured limits, not server maxima.
+
+## LN-007 — Installed public types are absent (native binary)
+
+- Cards: A04, A05, A06. Date: 2026-12-20.
+- **Observed:** the npx cache contains only the native CLI binary and platform packages — no bundled `.d.ts`, no local `@opencode/plugin` SDK.
+- **Impact:** type inspection relies on published docs plus runtime probing; the manifest records "absent" with evidence. Future cards must not assume a local SDK.
+
+## LN-008 — Global host baseline affects all arms
+
+- Cards: A07, A10. Date: 2026-12-20.
+- **Observed:** global config loads two plugins (agents-opencode guards, omniroute-v2 provider) and two MCP servers (gitlab-ee), and pins the model to `...#low` with `reasoningEffort: low`, `reasoning_budget_tokens: 2048`. Temperature/topP/seed are not pinned.
+- **Impact:** arm N ("stock") is defined against this global baseline; every trial records config hashes. Sampling parity across arms requires the pinned `#low` variant; any host-default sampling must be logged, not assumed.
+
+## LN-009 — Process deviation: work on main, not an isolated checkout
+
+- Cards: all (dispatch rules). Date: 2026-12-20.
+- **Decision:** execute directly on `main` with per-section commits instead of isolated worktrees, because this session is the sole executor/supervisor and subagent lanes are sequential and file-scoped.
+- **Impact:** each section commit is the verification boundary; `npm test` must be green at every commit. If parallel lanes are introduced later, switch to worktrees.
+
+## LN-010 — Inference endpoint verified live
+
+- Cards: A08, A10 (support); unblocks live portions of B and L. Date: 2026-12-20.
+- **Observed:** `http://127.0.0.1:8080/v1/chat/completions` answered a minimal prompt: `finish_reason: stop`, usage `in=29 out=24`, `reasoning_content` present.
+- **Impact:** live trials are executable; OpenAI-compatible usage counters exist (B04 can read real usage); the model emits reasoning content even at minimal settings — compaction and summary flows must account for reasoning tokens.

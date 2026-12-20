@@ -1,0 +1,111 @@
+{
+  "manifestVersion": 1,
+  "frozenAt": "2026-12-20T08:41:51+07:00",
+  "frozenBy": "EdgeForge task queue execution (docs/tasks/)",
+  "base": {
+    "repo": "https://github.com/christianmahardhika/EdgeForge.git",
+    "gitHead": "5905977a91ef439d6c67ca5631ba51516cf605b3",
+    "note": "Freeze base. HEAD advances with each commit; re-pin at release evidence (N05). No local drift at freeze time (working tree clean, synced with origin/main)."
+  },
+  "runtime": {
+    "node": "v26.14.0",
+    "nodeRequirement": ">=22 satisfied",
+    "opencode": "v2.6.5",
+    "opencodePackage": "@opencode/cli@2.6.5 (native binary; platform package @opencode/cli-windows-x64)",
+    "opencodeInstall": "npx cache: D:\\Users\\christianmaa\\AppData\\Local\\npm-cache\\_npx\\e1f728e0a2df6eb9",
+    "opencodeDrift": "Plugin discovery previously verified on v2.6.4; current host is v2.6.5. Re-verify plugin load and hook behavior before host trials; D01 is the runtime gate.",
+    "globalPlugins": [
+      "agents-opencode (~/.config/opencode/plugins/agents-opencode.ts, secret-path guards)",
+      "omniroute-v2 (file:///D:/Users/christianmaa/.config/opencode/local-plugins/omniroute-v2, provider omniroute)"
+    ],
+    "globalMcpServers": ["gitlab-ee-windows (local, wsl)", "gitlab-ee-wsl (local, wsl)"],
+    "hostBaselineNote": "Arm N (stock OpenCode) inherits global plugins and MCP servers; record this baseline in every run."
+  },
+  "hostSurfaces": {
+    "installedPublicTypes": "absent - native CLI binary; no .d.ts bundled in the npx cache; @opencode/plugin SDK not installed locally",
+    "docsSource": "https://opencode.ai/docs/build/plugins/server (fetched 2026-12-20)",
+    "contextHook": {
+      "registration": "ctx.session.hook(\"context\", cb)",
+      "scope": "agent loop including tool-driven continuations",
+      "readonly": ["sessionID", "agent"],
+      "mutable": ["system", "messages", "tools", "options"],
+      "persistence": "changes affect only the outgoing model call, not persisted history or configuration",
+      "multiPluginOrder": "registration order; later hooks see earlier changes",
+      "runtimeProof": "pending (D01)"
+    },
+    "compactionHook": {
+      "registration": "ctx.session.hook(\"compaction\", cb)",
+      "messages": "transcript being summarized; OpenCode appends its summary prompt after hooks run",
+      "resultOwnership": "OpenCode owns the summary; setting event.result records compaction yourself and SKIPS the model call",
+      "resultFields": ["summary", "native?", "metadata?", "tokens?"],
+      "currentPluginBehavior": "index.mjs sets a static result when no note exists, suppressing the native summary (C01 target)"
+    },
+    "historyRead": {
+      "documentedApi": "ctx.session.context({ sessionID }) (plugin context is a server client; same inputs/responses)",
+      "ids": "messages carry stored ids; hook copies expose metadata read-only",
+      "orderingGuarantee": "not explicit in docs; verify at runtime (B15)"
+    },
+    "otherSurfaces": ["prompt", "fork", "title", "generate", "model.resolve", "http.request", "http.response", "ws.handshake", "ws.send", "ws.receive", "retry", "permission.evaluate", "tool.execute.before", "tool.execute.after", "shell.hook", "push"]
+  },
+  "hostInvocation": {
+    "command": "opencode run [flags] [<message...>]",
+    "flags": {
+      "--standalone": "private server instead of background service",
+      "--session/-s": "session id to continue or create",
+      "--model/-m": "provider/model#variant",
+      "--agent": "agent id",
+      "--format": "json output",
+      "--archived": "session stays out of session lists (suitable for scripted/CI runs)",
+      "--fork": "fork before continuing",
+      "--auto": "auto-approve non-denied permissions",
+      "--print-logs": "logs to stderr (server logs require --standalone)",
+      "--log-level": "all|trace|debug|info|warn|warning|error|fatal|none"
+    },
+    "sanitizedTrialCommand": "opencode run --standalone --session <id> --model strata/qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated#low --format json <message>"
+  },
+  "model": {
+    "selected": "strata/qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated#low",
+    "configSource": "global ~/.config/opencode/opencode.json",
+    "inferenceEndpoint": "http://127.0.0.1:8080/v1 (OpenAI-compatible, provider package @opencode/ai/providers/openai-compatible)",
+    "serverReport": {
+      "id": "qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated",
+      "ownedBy": "strata",
+      "status": "loaded",
+      "created": 1797729538,
+      "contextLength": 131072
+    },
+    "checkpointHash": null,
+    "checkpointHashReason": "server /v1/models exposes no artifact digest; no local checkpoint file identified",
+    "quantization": "iq3_xxs (label from model id; not verified against artifact metadata)",
+    "tokenizer": null,
+    "tokenizerReason": "no tokenizer artifact available locally; token-count claims blocked until resolved (F15 diagnostic mode)"
+  },
+  "sampling": {
+    "variant": "low",
+    "reasoningEffort": "low",
+    "reasoningBudgetTokens": 2048,
+    "temperature": null,
+    "topP": null,
+    "seed": null,
+    "note": "not pinned in config; host defaults apply. All arms must use #low; record any divergence."
+  },
+  "limits": {
+    "opencodeModelLimit": { "context": 131072, "input": 126976, "output": 16384 },
+    "serverReportLimit": { "context": 131072, "maxOutput": 131064 },
+    "limitDiscrepancy": "config output 16384 vs server max output 131064; effective cap follows the lower host config value",
+    "compaction": { "auto": true, "buffer": 16384 },
+    "hardware": { "os": "win32", "node": "v26.14.0", "gpu": null, "memoryGb": null, "reason": "not collected at freeze time" },
+    "toolTimeLimits": "not pinned; define before pilot (L03)"
+  },
+  "verification": {
+    "npmTest": { "command": "npm test", "tests": 10, "pass": 10, "fail": 0, "skipped": 0, "at": "2026-12-20T08:41+07:00" },
+    "npmPack": {
+      "name": "opencode-edgeforge",
+      "version": "0.2.0",
+      "files": ["CHANGELOG.md", "README.md", "cli.mjs", "index.mjs", "package.json"],
+      "bin": { "opencode-edgeforge": "./cli.mjs" },
+      "shasum": "3430ee91c83ce5b5229f4f72799f099684df4aea",
+      "note": "package.json exposes only opencode-edgeforge; guide text references opencode-cmp (alias restore is a C-section card)"
+    }
+  }
+}
