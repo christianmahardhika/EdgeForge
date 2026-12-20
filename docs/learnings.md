@@ -97,6 +97,12 @@ Rules for this log:
 - **Risk noted:** the projection's message-field allowlist (`role/content/id/name/tool_calls/tool_call_id/metadata/refusal`) is strict; real host context-hook messages may carry extra fields and would bypass with `unknown-envelope:<index>`. That is correct R5 behavior, but D13–D18 runtime inspection must check which fields the real host sends before claiming selective mode is viable.
 - **Impact:** the K lane can build runner/scorer against the frozen case schema. C20/C21 still await B-2's runtime replay.
 
+## LN-016 — L01 freeze landed; grading surface frozen at hash table v1
+
+- Cards: L01 (done). L02–L11 remain gated. Date: 2026-12-20.
+- **Observed:** `bench/out/trials.md` freezes 28 files (10 cases, 10 oracles, score.mjs, run.mjs, observe.mjs, manifest.json, index/cli/storage/package.json) at HEAD `c15a45b`, baseline `5905977`. Four spot-check hashes re-computed independently — all match. Re-freeze table is append-only (empty at v1). K01 gate recorded as blocked (`missing-checkpoint-hash`): L02/L04/L05/L10 BLOCKED until a checkpoint digest exists; L03/L07/L08/L09 may proceed as protocol-only estimates. Reviewer sign-off: dispatcher-signed, user acknowledgment PENDING — model access only after sign-off.
+- **Impact:** any later edit to a frozen file requires a re-freeze entry; the B-runtime lane's live run (B09–B16) does not touch the frozen surface, so no re-freeze is expected from it.
+
 ## LN-015 — Runner and scorer landed; live trials blocked by design until a checkpoint digest exists
 
 - Cards: K01–K22 (all done). Date: 2026-12-20.
