@@ -8,8 +8,13 @@
 // stops with a reason (design R5).
 //
 // Return shape:
-//   {request: projectedRequest, bypass: null}        on success
+//   {request: projectedRequest, bypass: null, budget: budgetResult} on success
 //   {request: <same input reference>, bypass: reason} when selective mode stops
+//
+// budgetResult is null without binding.budget (default off), otherwise an
+// exact-mode measurement or a diagnostic-mode claim (cards F11-F15, design
+// step 5). Reserved fields — output reserve, host envelope, current request,
+// safety margin — are subtracted from the context exactly once each.
 
 // Known path states (data contract): exactly one path is "full" (active);
 // "preserved" paths keep a waypoint reference; "archived" paths keep their
@@ -72,6 +77,19 @@ export function projectRequest(request, binding) {
     for (const [key, value] of Object.entries(binding.waypoints)) {
       if (!binding.paths.some(path => path.id === key)) return {request, bypass: `unknown-waypoint:${key}`}
       if (typeof value !== 'string' && !isPlainObject(value)) return {request, bypass: `bad-waypoint:${key}`}
+    }
+  }
+  // Residual budget option (design step 5, cards F11-F15). Opt-in; every
+  // reserved field is an integer so the residual arithmetic is exact. A
+  // malformed budget has no stable meaning: stop selective mode.
+  if (binding.budget !== undefined) {
+    const budget = binding.budget
+    if (!isPlainObject(budget)
+        || !Number.isInteger(budget.context) || budget.context <= 0
+        || !Number.isInteger(budget.output) || budget.output < 0
+        || !Number.isInteger(budget.margin) || budget.margin < 0
+        || (budget.tokenize !== undefined && typeof budget.tokenize !== 'function')) {
+      return {request, bypass: 'bad-budget'}
     }
   }
 
@@ -279,14 +297,153 @@ export function projectRequest(request, binding) {
     }
   }
 
+  const mapNote = {role: 'system', content: [{type: 'text', text: `[CMP map]\n${mapLines.join('\n')}`}] }
   const messages = [
     ...system,
-    {role: 'system', content: [{type: 'text', text: `[CMP map]\n${mapLines.join('\n')}`}]},
+    mapNote,
     ...waypointNotes,
     ...tail,
     current
   ]
-  return {request: {...request, messages}, bypass: null}
+
+  // ---- Residual budget (design step 5, cards F11-F15) -------------------
+  // Opt-in via binding.budget; default off leaves the projection untouched
+  // and reports a null budget. The residual subtracts each reserved field
+  // exactly once: available = context - output - envelope - current - margin.
+  // Mandatory content (map and waypoint notes) is pinned, never trimmed:
+  // overflow surfaces as a reason (R5). Optional tail exchanges drop oldest
+  // first, whole groups only, after repeated fact ids collapse. Without a
+  // usable tokenizer the budget is diagnostic: no token claim is made.
+  if (binding.budget === undefined) {
+    return {request: {...request, messages}, bypass: null, budget: null}
+  }
+  const {context, output, margin, tokenize} = binding.budget
+  if (typeof tokenize !== 'function') {
+    return {
+      request: {...request, messages}, bypass: null,
+      budget: {mode: 'diagnostic', reason: 'no-tokenizer', context, output, margin}
+    }
+  }
+  // Measure every wire string exactly once. A tokenizer that throws or
+  // returns a non-negative finite number is not trusted: diagnostics only.
+  const measure = (value) => {
+    let count
+    try {
+      count = tokenize(typeof value === 'string' ? value : JSON.stringify(value))
+    } catch {
+      return null
+    }
+    return Number.isFinite(count) && count >= 0 ? count : null
+  }
+  const diagnostics = (reason) => ({
+    request: {...request, messages}, bypass: null,
+    budget: {mode: 'diagnostic', reason, context, output, margin}
+  })
+  let envelope = 0
+  const envelopeParts = []
+  for (const field of ['system', 'instructions', 'tools']) {
+    if (request[field] !== undefined) envelopeParts.push(request[field])
+  }
+  for (const message of system) envelopeParts.push(message)
+  for (const part of envelopeParts) {
+    const cost = measure(part)
+    if (cost === null) return diagnostics('bad-tokenizer')
+    envelope += cost
+  }
+  const currentCost = measure(current)
+  if (currentCost === null) return diagnostics('bad-tokenizer')
+  const mapCost = measure(mapNote)
+  if (mapCost === null) return diagnostics('bad-tokenizer')
+  let waypointCost = 0
+  for (const note of waypointNotes) {
+    const cost = measure(note)
+    if (cost === null) return diagnostics('bad-tokenizer')
+    waypointCost += cost
+  }
+
+  // F11: the residual subtracts each reserved field exactly once.
+  const available = context - output - envelope - currentCost - margin
+  // Reserved-field overflow: surface a reason, never trim (design R5). The
+  // check walks the reserved fields in formula order; the first field whose
+  // addition breaks the context names the overflow.
+  let reserved = output
+  for (const [name, cost] of [['envelope', envelope], ['current', currentCost], ['margin', margin]]) {
+    reserved += cost
+    if (reserved > context) return {request, bypass: `budget-overflow:${name}`}
+  }
+  // F12: mandatory content is pinned and never trimmed. Overflow surfaces
+  // as a reason; the input is returned untouched.
+  if (mapCost > available) return {request, bypass: 'budget-overflow:map'}
+  if (mapCost + waypointCost > available) return {request, bypass: 'budget-overflow:waypoints'}
+
+  // F14: repeated fact ids collapse to one visible instance (first wins).
+  // The current request is pinned last, so its id is reserved up front.
+  const seen = new Set()
+  if (typeof current.id === 'string') seen.add(current.id)
+  const deduped = []
+  const uniqueTail = []
+  for (const message of tail) {
+    if (typeof message.id === 'string') {
+      if (seen.has(message.id)) {
+        deduped.push(message.id)
+        continue
+      }
+      seen.add(message.id)
+    }
+    uniqueTail.push(message)
+  }
+  const tailCosts = uniqueTail.map(measure)
+  if (tailCosts.some(cost => cost === null)) return diagnostics('bad-tokenizer')
+
+  // F13: optional exchanges drop oldest first, whole groups only. A unit is
+  // one user message, or one assistant exchange: its call(s), their results
+  // and any hook-time continuations that follow. A tool message joins the
+  // preceding unit only when that unit's head is an assistant, so a group is
+  // never split across units and a partial group is never dropped.
+  const units = []
+  for (let index = 0; index < uniqueTail.length; index++) {
+    const message = uniqueTail[index]
+    const head = units.length > 0 ? uniqueTail[units[units.length - 1].indices[0]] : null
+    if (message.role === 'tool' && head && head.role === 'assistant') {
+      units[units.length - 1].indices.push(index)
+    } else {
+      units.push({indices: [index]})
+    }
+  }
+  const unitCosts = units.map(unit => unit.indices.reduce((sum, index) => sum + tailCosts[index], 0))
+  const dropped = []
+  let tailTotal = tailCosts.reduce((sum, cost) => sum + cost, 0)
+  let droppedUnits = 0
+  while (mapCost + waypointCost + tailTotal > available) {
+    if (droppedUnits >= units.length) break // pinned content alone exceeds it
+    for (const index of units[droppedUnits].indices) {
+      const id = uniqueTail[index].id
+      if (typeof id === 'string') dropped.push(id)
+    }
+    tailTotal -= unitCosts[droppedUnits]
+    droppedUnits++
+  }
+  const droppedSet = new Set()
+  for (let unit = 0; unit < droppedUnits; unit++) {
+    for (const index of units[unit].indices) droppedSet.add(uniqueTail[index])
+  }
+  const keptTail = uniqueTail.filter(message => !droppedSet.has(message))
+
+  return {
+    request: {...request, messages: [...system, mapNote, ...waypointNotes, ...keptTail, current]},
+    bypass: null,
+    budget: {
+      mode: 'exact',
+      available,
+      envelope,
+      current: currentCost,
+      map: mapCost,
+      waypoints: waypointCost,
+      tail: tailTotal,
+      dropped,
+      deduped
+    }
+  }
 }
 
 export function computeBudget({context, outputReserve = 0, hostEnvelope = 0, safetyMargin = 0, mandatory = {}, optional = {}, tokenizer = null} = {}) {
