@@ -119,8 +119,27 @@ function request_up(targetPort, req, headers, res) {
 // ---- serve + HTTP turn driver (B-2 pattern, LN-021) --------------------------
 const serveAuth = (password) => 'Basic ' + Buffer.from(`opencode:${password}`).toString('base64')
 
+// D re-grade lane (run-3 artifact): arm C's serve child died on a cold start
+// before the first turn and the turn record was discarded, so the cause went
+// unrecorded. Readiness deadline raised 60s -> 120s with one bounded retry per
+// call; the retry count and the first attempt's error are recorded on the
+// project (D14 records the serve outcome).
 async function ensureServe(project) {
   if (project.serve && project.serve.alive) return project.serve
+  project.serveRetries = project.serveRetries ?? 0
+  try {
+    return await spawnServe(project)
+  } catch (err) {
+    project.serveRetries += 1
+    project.serveRetryNote = err.message
+    // The failed child may still be flagged alive (exit event pending); mark
+    // it dead so the retry cannot return a dead serve on the alive check.
+    if (project.serve) project.serve.alive = false
+    return await spawnServe(project)
+  }
+}
+
+async function spawnServe(project) {
   const port = 4900 + Math.floor(Math.random() * 90)
   const password = `hooks-${Math.random().toString(36).slice(2, 12)}`
   const cmdLine = [HOST_CMD, 'serve', '--hostname', '127.0.0.1', '--port', String(port)].map(q).join(' ')
@@ -141,7 +160,7 @@ async function ensureServe(project) {
   // never becomes ready (a failed run must not orphan the child).
   project.serve = serve
   const auth = serveAuth(password)
-  const deadline = Date.now() + 60000
+  const deadline = Date.now() + 120000
   let ready = false
   while (Date.now() < deadline) {
     if (!serve.alive) break
@@ -156,7 +175,7 @@ async function ensureServe(project) {
   }
   if (!ready) {
     if (serve.alive) await killTree(child.pid)
-    throw new Error(`serve not ready within 60s (port ${port})`)
+    throw new Error(`serve not ready within 120s (port ${port})`)
   }
   return serve
 }
@@ -389,6 +408,36 @@ async function compactOnce(project, sid, wantEvents, deadlineMs) {
   }
 }
 
+// ---- summary completion poll (D re-grade lane, run 2+3 artifact) ------------
+// Runs 2 and 3 restarted serve immediately after the compaction co-signal,
+// killing the native summary mid-flight (DB row status "failed", error
+// compaction.interrupted, no summary text). Poll the compaction row until
+// status is not "failed" AND summary text is present, or the deadline passes;
+// record which outcome happened. "failed" is terminal (stop polling early).
+async function waitForSummary(project, sessionId, rowsBefore, deadlineMs) {
+  const t0 = Date.now()
+  const deadline = t0 + deadlineMs
+  let row = null
+  let lastStatus = null
+  while (Date.now() < deadline) {
+    await sleep(2000)
+    const rows = sessionRows(readDb(project.dbPath), sessionId)
+    const newRow = rows.slice(rowsBefore).find((r) => r.type === 'compaction' || r.type === 'summary') ?? null
+    if (!newRow) continue
+    row = newRow
+    lastStatus = row.data?.status ?? null
+    const summaryText = typeof row.data?.summary === 'string' ? row.data.summary
+      : typeof row.data?.text === 'string' ? row.data.text : ''
+    if (lastStatus === 'failed') return { outcome: 'failed', row, summaryText, lastStatus, wallMs: Date.now() - t0 }
+    if (summaryText.length > 0) return { outcome: 'completed', row, summaryText, lastStatus, wallMs: Date.now() - t0 }
+  }
+  const summaryText = row
+    ? (typeof row.data?.summary === 'string' ? row.data.summary
+      : typeof row.data?.text === 'string' ? row.data.text : '')
+    : ''
+  return { outcome: row ? 'deadline' : 'no-row', row, summaryText, lastStatus, wallMs: Date.now() - t0 }
+}
+
 // ---- binding ----------------------------------------------------------------
 // Paths: exactly one 'full' (active, path A); path B 'preserved'. Marker-free
 // titles so the [CMP map] line never carries a bench marker.
@@ -576,6 +625,14 @@ const laneOpen = results.D01?.status === 'done' && results.D01?.proof === true
       const preIds = [...new Set([...preProbeIds, ...preDbIds])]
       const restartAt = Date.now()
       const restartStart = Date.now()
+      // D re-grade lane: the final D02 verdict is deferred to the final-
+      // evaluation phase (before D18) because the id union must span ALL
+      // post-restart context events (T4's projected view lacks path-B ids;
+      // later native-view events carry them). Store the raw facts for that
+      // phase.
+      t.preProbeIds = preProbeIds
+      t.preDbIds = preDbIds
+      t.restartAt = restartAt
       // Pre-assign T4's prompt id into the binding so the projection can map
       // the current message IF the host honours an explicit prompt id (design
       // R5: if ignored, the phantom id is harmless and the turn bypasses with
@@ -584,7 +641,11 @@ const laneOpen = results.D01?.status === 'done' && results.D01?.proof === true
       await restartWithBinding(P)
       const restartMs = Date.now() - restartStart
       const start = cap1.captured.length
+      const t4StartAt = Date.now()
       const t4 = await runTurn({ project: P, sessionId: sidP, message: turnText(4, 'P1', [MARKERS.a.title]), promptId: promptIdFor(4) })
+      const t4EndAt = Date.now()
+      t.t4StartAt = t4StartAt
+      t.t4EndAt = t4EndAt
       const allRowsT4 = sessionRows(readDb(P.dbPath), sidP)
       const t4Rows = allRowsT4.filter((r) => !preDbIds.includes(r.id))
       for (const r of allRowsT4) {
@@ -598,16 +659,19 @@ const laneOpen = results.D01?.status === 'done' && results.D01?.proof === true
       const missingFromDb = preDbIds.filter((id) => !postDbIds.includes(id))
       const stable = t4.success && missingFromProbe.length === 0 && missingFromDb.length === 0
       t.status = stable ? 'done' : 'partial'
-      if (!stable) t.reasons.push(`ids not stable across restart (missingProbe=${missingFromProbe.length} missingDb=${missingFromDb.length} t4Success=${t4.success})`)
+      if (!stable) t.reasons.push(`[mid-run] ids not stable across restart (missingProbe=${missingFromProbe.length} missingDb=${missingFromDb.length} t4Success=${t4.success}); final verdict in the final-evaluation phase`)
       t.numbers = {
         preProbeIds: preProbeIds.length, preDbIds: preDbIds.length,
-        postProbeIds: postIds.length, postDbIds: postDbIds.length,
-        missingFromProbe: missingFromProbe.length, missingFromDb: missingFromDb.length,
+        interim: {
+          postProbeIds: postIds.length, postDbIds: postDbIds.length,
+          missingFromProbe: missingFromProbe.length, missingFromDb: missingFromDb.length
+        },
         httpSessionStatus: httpStatus, httpMessageIds: httpIds ? httpIds.length : null,
         t4: { exit: t4.exit, success: t4.success, ms: t4.ms, apiMessageId: t4.apiMessageId },
         restartMs, restarts: P.restarts
       }
       t.windowStart = start
+      t.windowEnd = cap1.captured.length
       t.window = describeWindow(cap1.captured.slice(start))
       t.promptIdBehaviourForT4 = honouredT4 ? 'honoured' : 'ignored'
       t.t4RowIds = t4Rows.map((r) => r.id)
@@ -620,66 +684,13 @@ const laneOpen = results.D01?.status === 'done' && results.D01?.proof === true
 }
 
 // ============================ D13 ============================================
-// Inspect the T4 apply-turn request at the provider boundary: A present,
-// B detail absent. If the projection bypassed, record the reason (R5).
-{
-  if (!laneOpen || results.D02?.status !== 'done') { skip('D13', 'lane stopped before D13 (D01/D02 not done)') }
-  else {
-    const t = { id: 'D13', status: 'partial', reasons: [] }
-    results.D13 = t
-    try {
-      const window = cap1.captured.slice(t_windowStart())
-      const main = findTurnMain(window, turnText(4, 'P1', [MARKERS.a.title]))
-      if (!main) {
-        t.status = 'blocked'
-        t.reasons.push('no main capture for the T4 apply turn in its window')
-      } else {
-        const sys = systemText(main.parsed)
-        const nonSys = (main.parsed.messages ?? []).filter((m) => m && m.role !== 'system')
-        const nonSysText = nonSys.map(textOf).join('\n')
-        const counts = {}
-        for (const marker of MARKERS.allow) {
-          counts[marker] = {
-            system: countOccurrences(sys, marker),
-            nonSystem: countOccurrences(nonSysText, marker),
-            total: countOccurrences(sys, marker) + countOccurrences(nonSysText, marker)
-          }
-        }
-        const allText = (main.parsed.messages ?? []).map(textOf).join('\n')
-        // [CMP map] is emitted as a role-system message (project.mjs), so the
-        // applied-check must search all message text, not just non-system.
-        const mapPresent = countOccurrences(allText, '[CMP map]') >= 1
-        const mapLine = mapPresent
-          ? allText.slice(allText.indexOf('[CMP map]'), allText.indexOf('[CMP map]') + 120)
-          : null
-        const applied = mapPresent
-        const aPresent = counts[MARKERS.a.title].nonSystem >= 1
-          || counts[MARKERS.a.details[0]].nonSystem >= 1
-          || counts[MARKERS.a.details[1]].nonSystem >= 1
-        const bDetailAbsent = counts[MARKERS.b.details[0]].total === 0 && counts[MARKERS.b.details[1]].total === 0
-        const bypassLines = edgeforgeLines(P, 0).filter((l) => l.line.includes('bypassed'))
-        t.wire = {
-          systemChars: sys.length, nonSystemMessages: nonSys.length,
-          roles: nonSys.map((m) => m.role ?? null),
-          mapPresent, mapLine, counts
-        }
-        t.projection = { applied, aPresent, bDetailAbsent, bTitleNonSystem: counts[MARKERS.b.title].nonSystem }
-        if (applied) {
-          t.status = aPresent && bDetailAbsent ? 'done' : 'partial'
-          if (!aPresent) t.reasons.push('projection applied but no A marker in non-system messages')
-          if (!bDetailAbsent) t.reasons.push('projection applied but a B detail is present')
-        } else {
-          t.status = 'bypassed'
-          t.reasons.push(`projection did not apply at the provider boundary; bypass lines: ${JSON.stringify(bypassLines.slice(-4))}`)
-        }
-      }
-    } catch (err) {
-      t.status = 'blocked'
-      t.reasons.push(`harness error: ${err.message}`)
-    }
-  }
-}
+// D re-grade lane: evaluation moved to the final-evaluation phase (before
+// D18) because D13 gates on D02's FINAL status, and D02's id union must span
+// ALL post-restart context events. The T4 window is bounded
+// [windowStart, windowEnd]: later turns (T8) carry T4's text in history, so
+// an unbounded search would pick the wrong capture.
 function t_windowStart() { return results.D02?.windowStart ?? 0 }
+function t_windowEnd() { return results.D02?.windowEnd ?? cap1.captured.length }
 
 // ============================ D14 ============================================
 // Control arm C (agents:[], pure native append): same turn texts; compare
@@ -697,9 +708,27 @@ function t_windowStart() { return results.D02?.windowStart ?? 0 }
         turnText(3, 'C1', [MARKERS.a.details[1]]),
         turnText(4, 'C1', [MARKERS.a.title])
       ]
-      for (let i = 0; i < texts.length; i++) {
-        await runTurn({ project: C, sessionId: sidC, message: texts[i], promptId: promptIdFor(100 + i) })
+      // D re-grade lane (run-3 artifact): ensure arm C's serve is READY before
+      // turn 100 and record the outcome; record every turn rec so a cold-start
+      // failure has a recorded cause (run 3 discarded it).
+      let serveOutcome = null
+      try {
+        const serve = await ensureServe(C)
+        serveOutcome = { ok: true, port: serve.port, startedAt: serve.startedAt }
+      } catch (err) {
+        serveOutcome = { ok: false, error: err.message, retries: C.serveRetries ?? 0, firstAttemptError: C.serveRetryNote ?? null }
       }
+      t.serve = serveOutcome
+      const turnRecs = []
+      for (let i = 0; i < texts.length; i++) {
+        const rec = await runTurn({ project: C, sessionId: sidC, message: texts[i], promptId: promptIdFor(100 + i) })
+        turnRecs.push({
+          turn: 100 + i, exit: rec.exit, success: rec.success, ms: rec.ms,
+          promptStatus: rec.promptStatus ?? null, timedOut: rec.timedOut === true,
+          stderr: String(rec.stderr ?? '').trim().slice(0, 300) || null
+        })
+      }
+      t.turnRecs = turnRecs
       const composition = (rows) => rows.reduce((acc, r) => { acc[r.type] = (acc[r.type] ?? 0) + 1; return acc }, {})
       const pDb = sessionRows(readDb(P.dbPath), sidP)
       const cDb = sessionRows(readDb(C.dbPath), sidC)
@@ -716,6 +745,10 @@ function t_windowStart() { return results.D02?.windowStart ?? 0 }
       const noDrift = !dupP && !dupC && crossLeak === 0 && probeNotPersisted === 0 && parity
       t.status = noDrift ? 'done' : 'partial'
       if (!noDrift) t.reasons.push(`drift detected (dupP=${dupP} dupC=${dupC} crossLeak=${crossLeak} probeNotPersisted=${probeNotPersisted} parity=${parity})`)
+      const failedTurns = turnRecs.filter((r) => !r.success)
+      if (failedTurns.length) {
+        t.reasons.push(`arm C turn failures: ${JSON.stringify(failedTurns.map((r) => ({ turn: r.turn, exit: r.exit, ms: r.ms, timedOut: r.timedOut, stderr: r.stderr })))}`)
+      }
       t.numbers = {
         compositionP: compP, compositionC: compC,
         pRows: pDb.length, cRows: cDb.length, dupP, dupC, crossLeak, probeNotPersisted, parity
@@ -845,9 +878,14 @@ function compositionOf(rows) {
     try {
       const rowsBefore = sessionRows(readDb(P.dbPath), sidP).length
       const compact = await compactOnce(P, sidP, probeEvents(P, 'compaction', sidP).length + 1, 60000)
+      // D re-grade lane (run-3 artifact): poll the compaction row until the
+      // native summary completes (status not "failed" AND summary text
+      // present) or the 60s deadline, BEFORE restarting serve; record which
+      // outcome happened.
+      const summaryPoll = await waitForSummary(P, sidP, rowsBefore, 60000)
       const rowsAfter = sessionRows(readDb(P.dbPath), sidP)
       const newRows = rowsAfter.slice(rowsBefore)
-      const summaryRow = newRows.find((r) => r.type === 'compaction') ?? newRows.find((r) => r.type === 'summary') ?? null
+      const summaryRow = summaryPoll.row ?? newRows.find((r) => r.type === 'compaction') ?? newRows.find((r) => r.type === 'summary') ?? null
       if (summaryRow) ownedIds.set(summaryRow.id, PATH_A)
       for (const r of newRows) ownedIds.set(r.id, PATH_A)
       // Pre-assign T7's prompt id so the projection can map the current
@@ -863,10 +901,21 @@ function compositionOf(rows) {
       const counts = main
         ? Object.fromEntries(MARKERS.allow.map((m) => [m, countOccurrences(JSON.stringify(main.parsed), m)]))
         : null
-      const summaryPresent = summaryRow && main ? countOccurrences(JSON.stringify(main.parsed), summaryRow.id) >= 1 : null
+      // summaryPresent is a real observation: the summary row id OR the summary
+      // text prefix appearing in the post-compaction wire request.
+      const wireText = main ? JSON.stringify(main.parsed) : ''
+      const summaryTextPrefix = summaryPoll.summaryText ? summaryPoll.summaryText.slice(0, 80) : ''
+      const summaryPresent = main && summaryRow
+        ? countOccurrences(wireText, String(summaryRow.id)) >= 1
+          || (summaryTextPrefix.length > 0 && countOccurrences(wireText, summaryTextPrefix) >= 1)
+        : null
       t.numbers = {
         compactStatus: compact.status, compactWallMs: compact.wallMs, compactingSet: compact.compactingSet,
         compEvents: probeEvents(P, 'compaction', sidP).length,
+        summaryPoll: {
+          outcome: summaryPoll.outcome, lastStatus: summaryPoll.lastStatus,
+          summaryTextChars: summaryPoll.summaryText.length, wallMs: summaryPoll.wallMs
+        },
         summaryRowId: summaryRow?.id ?? null, summaryPresent,
         t7: { exit: t7.exit, success: t7.success, ms: t7.ms, apiMessageId: t7.apiMessageId },
         counts,
@@ -882,6 +931,8 @@ function compositionOf(rows) {
         t.reasons.push('compaction did not fire (no probe compaction event)')
       } else {
         t.status = 'done'
+        if (summaryPoll.outcome === 'failed') t.reasons.push(`native summary row failed before completion (status=${summaryPoll.lastStatus}); summary not completed before restart`)
+        if (summaryPoll.outcome === 'deadline' || summaryPoll.outcome === 'no-row') t.reasons.push(`summary completion poll ended without a completed summary (${summaryPoll.outcome}, wallMs=${summaryPoll.wallMs})`)
         if ((counts?.[MARKERS.b.details[0]] ?? 0) > 0) {
           t.reasons.push(`B detail resurrected via the native summary (count=${counts[MARKERS.b.details[0]]}); filtering not proven for summary mode`)
         }
@@ -943,6 +994,107 @@ function compositionOf(rows) {
   }
 }
 
+// ============================ Final evaluation (D re-grade lane) =============
+// D02 and D13 are evaluated HERE, before D18, because their verdicts depend on
+// the complete post-restart picture:
+// - D02: the id union must span ALL post-restart context events. T4's
+//   projected view lacks path-B ids (u1/a1), but later native-view events
+//   carry them; the T4-only comparison undercounts. Interim numbers stay in
+//   D02.numbers.interim; the final union goes in D02.numbers.final.
+// - D13: gates on D02's FINAL status; the T4 window is bounded
+//   [windowStart, windowEnd] because later turns (T8) carry T4's text in
+//   history and an unbounded search would pick the wrong capture.
+{
+  // ---- D02 final verdict ----
+  const d02 = results.D02
+  if (laneOpen && d02 && d02.status !== 'blocked' && Array.isArray(d02.preProbeIds)) {
+    const postEvents = probeEvents(P, 'context', sidP).filter((e) => Date.parse(e.at) >= (d02.restartAt ?? 0) - 1000)
+    const postIds = [...new Set(postEvents.flatMap((e) => (e.messages ?? []).map((m) => m.id)).filter(Boolean))]
+    const postDbIds = sessionRows(readDb(P.dbPath), sidP).map((r) => r.id)
+    const missingFromProbe = d02.preProbeIds.filter((id) => !postIds.includes(id))
+    const missingFromDb = d02.preDbIds.filter((id) => !postDbIds.includes(id))
+    const t4Success = d02.numbers?.t4?.success === true
+    const stable = t4Success && missingFromProbe.length === 0 && missingFromDb.length === 0
+    d02.numbers.final = {
+      postRestartEvents: postEvents.length,
+      postProbeIds: postIds.length, postDbIds: postDbIds.length,
+      missingFromProbe: missingFromProbe.length, missingFromDb: missingFromDb.length,
+      missingProbeIds: missingFromProbe, missingDbIds: missingFromDb
+    }
+    if (stable) {
+      d02.reasons = d02.reasons.filter((r) => !r.startsWith('[mid-run]'))
+      d02.reasons.push('[final] ids stable across restart: union over ALL post-restart context events covers every pre-restart id')
+    } else {
+      d02.reasons.push(`[final] ids not stable across restart (missingProbe=${missingFromProbe.length} missingDb=${missingFromDb.length} t4Success=${t4Success})`)
+    }
+    d02.status = stable ? 'done' : 'partial'
+  }
+
+  // ---- D13 final verdict ----
+  const d02Status = results.D02?.status
+  if (!laneOpen) {
+    skip('D13', 'lane stopped at D01 (mutable request surface absent)')
+  } else if (d02Status !== 'done') {
+    skip('D13', `D02 not done at final evaluation (status=${d02Status ?? 'absent'})`)
+  } else {
+    const t = { id: 'D13', status: 'partial', reasons: [] }
+    results.D13 = t
+    try {
+      const window = cap1.captured.slice(t_windowStart(), t_windowEnd())
+      const main = findTurnMain(window, turnText(4, 'P1', [MARKERS.a.title]))
+      if (!main) {
+        t.status = 'blocked'
+        t.reasons.push('no main capture for the T4 apply turn in its window')
+      } else {
+        const sys = systemText(main.parsed)
+        const nonSys = (main.parsed.messages ?? []).filter((m) => m && m.role !== 'system')
+        const nonSysText = nonSys.map(textOf).join('\n')
+        const counts = {}
+        for (const marker of MARKERS.allow) {
+          counts[marker] = {
+            system: countOccurrences(sys, marker),
+            nonSystem: countOccurrences(nonSysText, marker),
+            total: countOccurrences(sys, marker) + countOccurrences(nonSysText, marker)
+          }
+        }
+        const allText = (main.parsed.messages ?? []).map(textOf).join('\n')
+        // [CMP map] is emitted as a role-system message (project.mjs), so the
+        // applied-check must search all message text, not just non-system.
+        const mapPresent = countOccurrences(allText, '[CMP map]') >= 1
+        const mapLine = mapPresent
+          ? allText.slice(allText.indexOf('[CMP map]'), allText.indexOf('[CMP map]') + 120)
+          : null
+        const applied = mapPresent
+        const aPresent = counts[MARKERS.a.title].nonSystem >= 1
+          || counts[MARKERS.a.details[0]].nonSystem >= 1
+          || counts[MARKERS.a.details[1]].nonSystem >= 1
+        const bDetailAbsent = counts[MARKERS.b.details[0]].total === 0 && counts[MARKERS.b.details[1]].total === 0
+        const t4Start = results.D02?.t4StartAt ?? 0
+        const t4End = results.D02?.t4EndAt ?? Date.now()
+        const bypassLines = edgeforgeLines(P, t4Start)
+          .filter((l) => l.line.includes('bypassed') && Date.parse(l.at) <= t4End)
+        t.wire = {
+          systemChars: sys.length, nonSystemMessages: nonSys.length,
+          roles: nonSys.map((m) => m.role ?? null),
+          mapPresent, mapLine, counts
+        }
+        t.projection = { applied, aPresent, bDetailAbsent, bTitleNonSystem: counts[MARKERS.b.title].nonSystem }
+        if (applied) {
+          t.status = aPresent && bDetailAbsent ? 'done' : 'partial'
+          if (!aPresent) t.reasons.push('projection applied but no A marker in non-system messages')
+          if (!bDetailAbsent) t.reasons.push('projection applied but a B detail is present')
+        } else {
+          t.status = 'bypassed'
+          t.reasons.push(`projection did not apply at the provider boundary; bypass lines: ${JSON.stringify(bypassLines.slice(-4))}`)
+        }
+      }
+    } catch (err) {
+      t.status = 'blocked'
+      t.reasons.push(`harness error: ${err.message}`)
+    }
+  }
+}
+
 // ============================ D18 ============================================
 // GO or notes-only. GO requires: D01 mutable surface proven, D02 ids stable,
 // D13 projection applied with A present and B detail absent, D14 no drift,
@@ -960,14 +1112,17 @@ function compositionOf(rows) {
     d16: done('D16'),
     d17: done('D17')
   }
-  const blocking = ['d01', 'd02', 'd13', 'd14', 'd17'].filter((k) => !gates[k])
+  // D re-grade lane decision: d15/d16 join the blocking filter — GO requires
+  // every gate (design comment above); previously they were recorded but not
+  // blocking.
+  const blocking = ['d01', 'd02', 'd13', 'd14', 'd15', 'd16', 'd17'].filter((k) => !gates[k])
   const decision = blocking.length === 0 ? 'GO' : 'notes-only'
   const reasons = []
   for (const card of ['D01', 'D02', 'D13', 'D14', 'D15', 'D16', 'D17']) {
     const r = results[card]
     if (r && r.status !== 'done') reasons.push(`${card} (${r.status}): ${(r.reasons ?? []).join('; ') || 'no reason recorded'}`)
   }
-  results.D18 = { id: 'D18', decision, gates, blocking, reasons }
+  results.D18 = { id: 'D18', decision, gates, blocking, reasons, blockingFilter: ['d01', 'd02', 'd13', 'd14', 'd15', 'd16', 'd17'] }
 }
 
 // ---- teardown ----------------------------------------------------------------

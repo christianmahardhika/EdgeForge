@@ -384,3 +384,97 @@ test('a group split across paths bypasses instead of dropping a member', () => {
   assert.equal(result.request, request)
   assert.deepEqual(request, before)
 })
+
+// ---- hook-time tool continuation (LN-023, D re-grade lane) ------------------
+// Observed live: the host sends tool messages at context-hook time carrying
+// exactly ["role","content"] — no id, no tool_call_id — and restores the tool
+// envelope on the wire. The projection accepts such a message as pass-through
+// and decides its fate positionally: it inherits the fate of the assistant it
+// continues (kept when that assistant is on the active path, dropped with it
+// otherwise; bypassed when there is no preceding assistant).
+function hookFixture() {
+  const messages = [
+    {role: 'system', content: 'HOST-SYSTEM-PROMPT'},
+    {role: 'user', content: 'A-UTC requirement', id: 'h1'},
+    {role: 'assistant', content: 'working on it', id: 'h2'},
+    {role: 'tool', content: 'TOOL-RESULT-PAYLOAD'},
+    {role: 'user', content: 'CURRENT-REQUEST-CONTINUE', id: 'h3'}
+  ]
+  const request = {model: 'test-model', messages, system: 'HOST-INSTRUCTIONS'}
+  const binding = {
+    active: 'A',
+    paths: [
+      {id: 'A', title: 'Export', state: 'full', messageIds: ['h1', 'h2', 'h3']},
+      {id: 'B', title: 'Docs', state: 'preserved', messageIds: []}
+    ]
+  }
+  return {request, binding}
+}
+
+test('a hook-time tool continuation passes through under its assistant fate', () => {
+  const {request, binding} = hookFixture()
+  const before = structuredClone(request)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  // The tool message is kept exactly once, verbatim (role and content).
+  const tools = result.request.messages.filter((m) => m.role === 'tool')
+  assert.equal(tools.length, 1)
+  assert.deepEqual(tools[0], {role: 'tool', content: 'TOOL-RESULT-PAYLOAD'})
+  // The active history and the current request are preserved.
+  const serialized = JSON.stringify(result.request.messages)
+  assert.match(serialized, /A-UTC requirement/)
+  assert.match(serialized, /CURRENT-REQUEST-CONTINUE/)
+  // Input untouched.
+  assert.deepEqual(request, before)
+})
+
+test('a hook-time tool continuation drops with a non-active assistant', () => {
+  const {request, binding} = hookFixture()
+  // Move the assistant h2 to path B: the tool it continues drops with it.
+  binding.paths[0].messageIds = binding.paths[0].messageIds.filter((id) => id !== 'h2')
+  binding.paths[1].messageIds.push('h2')
+  const before = structuredClone(request)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  const serialized = JSON.stringify(result.request.messages)
+  assert.doesNotMatch(serialized, /TOOL-RESULT-PAYLOAD/)
+  // The active user message is still kept.
+  assert.match(serialized, /A-UTC requirement/)
+  assert.deepEqual(request, before)
+})
+
+test('a tool continuation with no preceding assistant bypasses', () => {
+  const {request, binding} = hookFixture()
+  // Remove the assistant h2: the tool has no preceding assistant to inherit.
+  request.messages = [request.messages[0], request.messages[1], request.messages[3], request.messages[4]]
+  const before = structuredClone(request)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, 'unpaired-tool:2')
+  assert.equal(result.request, request)
+  assert.deepEqual(request, before)
+})
+
+test('a trailing tool continuation is accepted as the current request', () => {
+  const {request, binding} = hookFixture()
+  // Drop h3 so the tool message is the last message (the current request).
+  request.messages = [request.messages[0], request.messages[1], request.messages[2], request.messages[3]]
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  const messages = result.request.messages
+  const current = messages[messages.length - 1]
+  assert.equal(current.role, 'tool')
+  assert.equal(current.content, 'TOOL-RESULT-PAYLOAD')
+  // Kept exactly once.
+  assert.equal(messages.filter((m) => m.role === 'tool').length, 1)
+})
+
+test('other envelope checks still apply to tool continuations', () => {
+  const {request, binding} = hookFixture()
+  // An unknown field on the tool continuation still bypasses with its index.
+  request.messages[3].extraField = 'nope'
+  const before = structuredClone(request)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, 'unknown-envelope:3')
+  assert.equal(result.request, request)
+  assert.deepEqual(request, before)
+})

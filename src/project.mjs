@@ -22,6 +22,15 @@ const ROLES = new Set(['system', 'developer', 'user', 'assistant', 'tool', 'summ
 
 const isPlainObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+// Hook-time tool continuation shape (LN-023, D re-grade lane): a tool message
+// WITHOUT tool_call_id. Observed live: the host sends tool messages at
+// context-hook time carrying exactly ["role","content"] — no id, no
+// tool_call_id — and restores the tool envelope after the context hook (the
+// wire body carries tool_call_id). Such messages are never dropped and never
+// paired by inference; they pass through unchanged under the fate of the
+// assistant exchange they continue (see the tail selection below).
+const isUnpairedTool = message => message.role === 'tool' && !message.tool_call_id
+
 // Escape a path id for use inside a RegExp (ids are opaque local keys).
 const escapeRe = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -74,8 +83,10 @@ export function projectRequest(request, binding) {
   // tool_calls: array of {id: string, type?: string, function: {name?, arguments?}}.
   // metadata: object whose fields are a subset of
   //   {kind: 'summary' (known kind allowlist), path?: string, scope?: string}.
-  // A tool message must carry a tool_call_id; a summary must carry string
-  // content. Any other field, role or shape bypasses with its index.
+  // A tool message carries a tool_call_id, or is a hook-time continuation
+  // message without one (LN-023 pass-through, see below); a summary must
+  // carry string content. Any other field, role or shape bypasses with its
+  // index.
   const MESSAGE_FIELDS = new Set(['role', 'content', 'id', 'name', 'tool_calls', 'tool_call_id', 'metadata', 'refusal'])
   const TOOL_CALL_FIELDS = new Set(['id', 'type', 'function'])
   const FUNCTION_FIELDS = new Set(['name', 'arguments'])
@@ -103,7 +114,10 @@ export function projectRequest(request, binding) {
     if ('tool_call_id' in message && typeof message.tool_call_id !== 'string') {
       return {request, bypass: `unknown-envelope:${index}`}
     }
-    if (message.role === 'tool' && !message.tool_call_id) return {request, bypass: `unknown-envelope:${index}`}
+    // A tool message WITHOUT tool_call_id is the hook-time continuation shape
+    // (LN-023): accepted as pass-through here; its fate is decided positionally
+    // in the tail selection below (isUnpairedTool). All other envelope checks
+    // are unchanged.
     if ('tool_calls' in message) {
       if (!Array.isArray(message.tool_calls)) return {request, bypass: `unknown-envelope:${index}`}
       for (const call of message.tool_calls) {
@@ -136,15 +150,20 @@ export function projectRequest(request, binding) {
     if (isSummary && typeof message.content !== 'string') return {request, bypass: `unknown-envelope:${index}`}
   }
 
-  // The current request is the last message and must be a user turn; it is
-  // never dropped.
+  // The current request is the last message: a user turn, or a hook-time tool
+  // continuation message (LN-023 — the host may send a tool result as the last
+  // message). Either way it is never dropped.
   const current = request.messages[request.messages.length - 1]
-  if (!isPlainObject(current) || current.role !== 'user') return {request, bypass: 'bad-current'}
+  if (!isPlainObject(current)) return {request, bypass: 'bad-current'}
+  if (current.role !== 'user' && !isUnpairedTool(current)) return {request, bypass: 'bad-current'}
 
   // Every non-system message must carry a mapped id. System messages are
-  // host envelope: preserved verbatim, exempt from id mapping.
+  // host envelope: preserved verbatim, exempt from id mapping. Hook-time tool
+  // continuation messages carry no id (LN-023): exempt here; their fate is
+  // decided positionally in the tail selection below, never silently dropped.
   for (const message of request.messages) {
     if (message.role === 'system') continue
+    if (message.role === 'tool' && !message.id) continue
     if (!owner.has(message.id)) return {request, bypass: `unmapped-id:${message.id}`}
   }
 
@@ -163,6 +182,10 @@ export function projectRequest(request, binding) {
         if (calls.has(call.id)) return {request, bypass: `duplicate-call:${call.id}`}
         calls.set(call.id, message)
       }
+    } else if (message.role === 'tool' && isUnpairedTool(message)) {
+      // Hook-time continuation (LN-023): never paired by inference; the fate
+      // of the assistant it continues decides its fate (tail selection below).
+      continue
     } else if (message.role === 'tool') {
       if (typeof message.tool_call_id !== 'string' || !message.tool_call_id) return {request, bypass: 'bad-message'}
       if (results.has(message.tool_call_id)) return {request, bypass: `duplicate-result:${message.tool_call_id}`}
@@ -210,12 +233,25 @@ export function projectRequest(request, binding) {
   }
 
   // Chronological active tail: only messages bound to the active path, in
-  // original order, never duplicated with the current request.
+  // original order, never duplicated with the current request. Hook-time tool
+  // continuation messages (no id, LN-023) inherit the fate of the assistant
+  // they continue, decided positionally: kept when that assistant is on the
+  // active path, dropped with it otherwise. Without a preceding assistant the
+  // fate is undecidable: bypass, never dropped silently.
   const system = []
   const tail = []
-  for (const message of request.messages) {
-    if (message.role === 'system') system.push(message)
-    else if (message !== current && owner.get(message.id) === binding.active) tail.push(message)
+  let lastAssistant = null
+  for (let index = 0; index < request.messages.length; index++) {
+    const message = request.messages[index]
+    if (message.role === 'system') { system.push(message); continue }
+    if (message.role === 'assistant') lastAssistant = message
+    if (message === current) continue
+    if (message.role === 'tool' && !message.id) {
+      if (!lastAssistant) return {request, bypass: `unpaired-tool:${index}`}
+      if (owner.get(lastAssistant.id) === binding.active) tail.push(message)
+      continue
+    }
+    if (owner.get(message.id) === binding.active) tail.push(message)
   }
 
   // Compact map: deterministic, title-only lines. Evicted paths are absent
