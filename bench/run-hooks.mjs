@@ -902,12 +902,23 @@ function compositionOf(rows) {
         ? Object.fromEntries(MARKERS.allow.map((m) => [m, countOccurrences(JSON.stringify(main.parsed), m)]))
         : null
       // summaryPresent is a real observation: the summary row id OR the summary
-      // text prefix appearing in the post-compaction wire request.
+      // text appearing in the post-compaction wire request. wireText is
+      // JSON.stringify output, so raw newlines/quotes inside the summary are
+      // escaped there; comparing the RAW prefix against it can never match
+      // (run-4 forensics: the native summary text begins "<template>\n##
+      // Objective\n..." — the first 80 chars carry newlines and quotes). Match
+      // the JSON-escaped prefix, and fall back to an escaping-safe fragment of
+      // the summary so a wire that omits message ids still registers presence.
       const wireText = main ? JSON.stringify(main.parsed) : ''
-      const summaryTextPrefix = summaryPoll.summaryText ? summaryPoll.summaryText.slice(0, 80) : ''
+      const summaryText = summaryPoll.summaryText ?? ''
+      const escapedPrefix = summaryText ? JSON.stringify(summaryText.slice(0, 80)).slice(1, -1) : ''
+      const safeFragment = summaryText
+        ? (summaryText.split(/[\n\r"\\]/).map((s) => s.trim()).find((s) => s.length >= 20) ?? '')
+        : ''
       const summaryPresent = main && summaryRow
         ? countOccurrences(wireText, String(summaryRow.id)) >= 1
-          || (summaryTextPrefix.length > 0 && countOccurrences(wireText, summaryTextPrefix) >= 1)
+          || (escapedPrefix.length > 0 && countOccurrences(wireText, escapedPrefix) >= 1)
+          || (safeFragment.length > 0 && countOccurrences(wireText, safeFragment) >= 1)
         : null
       t.numbers = {
         compactStatus: compact.status, compactWallMs: compact.wallMs, compactingSet: compact.compactingSet,
