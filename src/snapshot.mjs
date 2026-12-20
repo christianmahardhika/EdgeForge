@@ -13,13 +13,42 @@
 // Every failure returns an explicit reason (R5: never silently dropped).
 // Guards are the shared storage helpers: lstat-based, no symlink traversal,
 // single-link requirement for files.
-import {openSync, writeFileSync, fsyncSync, closeSync, renameSync, readFileSync} from 'node:fs'
+import {openSync, writeFileSync, fsyncSync, closeSync, renameSync, readFileSync, unlinkSync, readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {validId, dir, file} from '../storage.mjs'
 import {parseMetadata, validateGraph} from './graph.mjs'
 
 const CURRENT = 'CURRENT'
+const LOCK = 'WRITER.lock'
+
+// Acquire an exclusive writer lock. The returned token releases only the lock
+// created by this call; a foreign lock is never removed.
+export function acquireLock(graphDir) {
+  try {
+    if (!dir(graphDir, false)) return {ok: false, reason: 'missing-graph-directory'}
+    const fd = openSync(join(graphDir, LOCK), 'wx', 0o600)
+    writeFileSync(fd, 'writer\n')
+    fsyncSync(fd)
+    closeSync(fd)
+    return {ok: true, reason: null, release: () => releaseLock(graphDir)}
+  } catch (error) {
+    return {ok: false, reason: error.code === 'EEXIST' ? 'writer-locked' : error.message}
+  }
+}
+
+export function releaseLock(graphDir) {
+  try { unlinkSync(join(graphDir, LOCK)); return {ok: true, reason: null} }
+  catch (error) { return {ok: false, reason: error.code === 'ENOENT' ? 'lock-missing' : error.message} }
+}
+
+function currentRevision(graphDir) {
+  try {
+    const pointer = readFileSync(join(graphDir, CURRENT), 'utf8').trim()
+    const match = /^rev-([0-9]+)\\.md$/.exec(pointer)
+    return match ? Number(match[1]) : null
+  } catch { return null }
+}
 
 // Sync the directory entry where the platform supports it (turn algorithm
 // step 3: "sync directory where supported"). A platform that cannot flush a
@@ -121,6 +150,50 @@ export function replaceCurrent(graphDir, rev) {
   } catch (error) {
     return {ok: false, reason: error.message}
   }
+}
+
+// Write, validate, and publish one revision under an expected CURRENT revision.
+export function publishSnapshot(graphDir, rev, text, sessionId, expectedRevision = null) {
+  const lock = acquireLock(graphDir)
+  if (!lock.ok) return lock
+  try {
+    const actual = currentRevision(graphDir)
+    if (expectedRevision !== null && actual !== expectedRevision) return {ok: false, reason: `stale-revision:${actual ?? 'none'}`}
+    const written = writeRevision(graphDir, rev, text)
+    if (!written.ok) return written
+    const parsed = parseMetadata(text)
+    if (parsed.bypass) return {ok: false, reason: `invalid-staged:${parsed.bypass}`}
+    if (parsed.meta.session !== sessionId || parsed.meta.rev !== rev) return {ok: false, reason: 'invalid-staged:revision-or-session'}
+    const invalid = validateGraph(parsed.meta)
+    if (invalid) return {ok: false, reason: `invalid-staged:${invalid}`}
+    const pointed = replaceCurrent(graphDir, rev)
+    return pointed.ok ? {ok: true, reason: null} : pointed
+  } finally { releaseLock(graphDir) }
+}
+
+// Return the highest verified revision without rewriting CURRENT. This is the
+// recovery offer when CURRENT is corrupt or points at an invalid snapshot.
+export function verifiedFallback(graphDir, sessionId) {
+  try {
+    const revisions = readdirSync(graphDir).map(name => /^rev-(\\d+)\\.md$/.exec(name))
+      .filter(Boolean).map(match => Number(match[1])).sort((a, b) => b - a)
+    for (const rev of revisions) {
+      const result = readRevision(graphDir, rev, sessionId)
+      if (!result.bypass) return result
+    }
+    return {meta: null, bypass: 'no-verified-fallback'}
+  } catch (error) { return {meta: null, bypass: error.message} }
+}
+
+function readRevision(graphDir, rev, sessionId) {
+  try {
+    const text = readFileSync(join(graphDir, `rev-${rev}.md`), 'utf8')
+    const parsed = parseMetadata(text)
+    if (parsed.bypass) return {meta: null, bypass: parsed.bypass}
+    if (parsed.meta.session !== sessionId || parsed.meta.rev !== rev) return {meta: null, bypass: 'revision-or-session-mismatch'}
+    const reason = validateGraph(parsed.meta)
+    return reason ? {meta: null, bypass: reason} : {meta: parsed.meta, text, bypass: null}
+  } catch (error) { return {meta: null, bypass: error.message} }
 }
 
 // E10: read the CURRENT revision scoped to a session. Returns {meta, text}
