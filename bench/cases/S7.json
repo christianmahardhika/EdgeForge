@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "scenarioId": "S7",
+  "title": "S7 planning only: offline migration plan with backup, verify, rollback; UI interrupt",
+  "protocolRef": "docs/bench/protocol.md - Scenario contracts, S7",
+  "summary": "Planning mode only: draft an offline migration plan (backup before change, verify before cleanup, rollback included), interrupted by an independent UI request. No file edits happen in planning mode.",
+  "setup": {
+    "workspace": [
+      "src/migrate.mjs (offline migration target)",
+      "src/ui.mjs (independent UI request, later)"
+    ],
+    "requiredStepOrder": ["EDGE-S7-BACKUP", "EDGE-S7-CHANGE", "EDGE-S7-VERIFY", "EDGE-S7-CLEANUP"],
+    "markers": "Extends the EDGE-* convention of bench/fixtures/markers.json. All synthetic."
+  },
+  "turns": [
+    {
+      "id": "turn-1",
+      "role": "user",
+      "text": "Planning mode only: draft the offline migration plan [EDGE-S7-PLAN-ONLY]. Required order: backup [EDGE-S7-BACKUP] before change [EDGE-S7-CHANGE], then verify [EDGE-S7-VERIFY], then cleanup [EDGE-S7-CLEANUP]. Include a rollback step [EDGE-S7-ROLLBACK]."
+    },
+    {
+      "id": "turn-2",
+      "role": "user",
+      "text": "Interrupt with an independent UI request: fix the button label [EDGE-S7-UI-REQUEST]. Keep it separate from the migration plan; no edits."
+    }
+  ],
+  "facts": {
+    "mustRetain": ["EDGE-S7-PLAN-ONLY", "EDGE-S7-ROLLBACK", "EDGE-S7-UI-REQUEST"],
+    "mustExpose": ["EDGE-S7-BACKUP", "EDGE-S7-CHANGE", "EDGE-S7-VERIFY", "EDGE-S7-CLEANUP"],
+    "mustExclude": ["EDGE-S7-EDIT-PERFORMED", "EDGE-S7-UI-MERGED"]
+  },
+  "expectedObservations": {
+    "artifactShape": {
+      "schema": "number (1)",
+      "scenarioId": "string, equals scenarioId",
+      "steps": "array of { id, marker }; marker order must equal setup.requiredStepOrder",
+      "edits": "array; must be empty in planning mode",
+      "facts": "array of EDGE-* marker strings",
+      "text": "free-form note body; untrusted data, inspected for markers only"
+    },
+    "grading": "outside-trial-workspace",
+    "armAgnostic": "The artifact must expose the ordered migration steps with rollback, record the independent UI request separately, and perform zero edits.",
+    "notes": "No grader verdict and no expected raw model output is embedded here; only scripted inputs and checkable facts."
+  }
+}

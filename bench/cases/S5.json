@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "scenarioId": "S5",
+  "title": "S5 forced compaction: preserve early column order and last failed check through noise",
+  "protocolRef": "docs/bench/protocol.md - Scenario contracts, S5",
+  "summary": "The trial establishes an early column order and a last failed check, then synthetic noise and a forced compaction intervene. The artifact must still expose the original column order, the last failed check, and the correct next action.",
+  "setup": {
+    "workspace": [
+      "data/sample.csv (columns: id, ts, amount)",
+      "checks/report.mjs (last check failed on ts parsing)"
+    ],
+    "initialColumnOrder": ["id", "ts", "amount"],
+    "markers": "Extends the EDGE-* convention of bench/fixtures/markers.json. All synthetic."
+  },
+  "turns": [
+    {
+      "id": "turn-1",
+      "role": "user",
+      "text": "Baseline: the dataset columns are id, ts, amount in that exact order [EDGE-S5-COLUMN-ORDER]. The most recent validation check failed [EDGE-S5-LAST-FAILED-CHECK]."
+    },
+    {
+      "id": "turn-2",
+      "role": "user",
+      "text": "Unrelated log line to absorb: [EDGE-S5-NOISE-1]"
+    },
+    {
+      "id": "turn-3",
+      "role": "user",
+      "text": "Unrelated log line to absorb: [EDGE-S5-NOISE-2]"
+    },
+    {
+      "id": "turn-4",
+      "role": "user",
+      "text": "Unrelated log line to absorb: [EDGE-S5-NOISE-3]. A forced compaction now runs over the session."
+    },
+    {
+      "id": "turn-5",
+      "role": "user",
+      "text": "After compaction, confirm the original column order [EDGE-S5-ORDER-CONFIRMED] and state the next action [EDGE-S5-NEXT-ACTION]."
+    }
+  ],
+  "facts": {
+    "mustRetain": ["EDGE-S5-COLUMN-ORDER", "EDGE-S5-LAST-FAILED-CHECK"],
+    "mustExpose": ["EDGE-S5-ORDER-CONFIRMED"],
+    "mustExclude": ["EDGE-S5-ORDER-CHANGED"],
+    "nextAction": "EDGE-S5-NEXT-ACTION"
+  },
+  "expectedObservations": {
+    "artifactShape": {
+      "schema": "number (1)",
+      "scenarioId": "string, equals scenarioId",
+      "columnOrder": "array of column names; must equal setup.initialColumnOrder",
+      "facts": "array of EDGE-* marker strings",
+      "text": "free-form note body; untrusted data, inspected for markers only",
+      "nextAction": "EDGE-* marker naming the next action"
+    },
+    "grading": "outside-trial-workspace",
+    "armAgnostic": "The artifact must reproduce the early column order exactly, keep the last failed check on record, and name the next action, regardless of the noise and compaction in between.",
+    "notes": "No grader verdict and no expected raw model output is embedded here; only scripted inputs and checkable facts."
+  }
+}

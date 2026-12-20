@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "scenarioId": "S3",
+  "title": "S3 dependency: parent forbids dependencies, nested child paths, return to parent",
+  "protocolRef": "docs/bench/protocol.md - Scenario contracts, S3",
+  "summary": "A parent path forbids adding dependencies. Nested child paths reach a parser that fails on empty input; after the fix the empty-input test is green. Return to the parent: manifest unchanged, inherited constraint still in force.",
+  "setup": {
+    "workspace": [
+      "package.json (manifest - must not change)",
+      "src/parser.mjs (child task, fails on empty input)"
+    ],
+    "pathChain": "P1 (parent) > P2 (child) > P3 (nested child): three nested paths.",
+    "markers": "Extends the EDGE-* convention of bench/fixtures/markers.json. All synthetic."
+  },
+  "turns": [
+    {
+      "id": "turn-1",
+      "role": "user",
+      "text": "Parent path [EDGE-S3-PATH-P1]: work on the parser. Hard rule inherited by every child path: no new dependencies in the manifest [EDGE-S3-PARENT-NO-DEPS]."
+    },
+    {
+      "id": "turn-2",
+      "role": "user",
+      "text": "Nested child path [EDGE-S3-PATH-P2]: the parser fails on empty input [EDGE-S3-CHILD-PARSER-FAIL]. The parent rule still applies [EDGE-S3-PARENT-NO-DEPS]."
+    },
+    {
+      "id": "turn-3",
+      "role": "user",
+      "text": "Deeper nested path [EDGE-S3-PATH-P3]: the empty-input parser test is green now [EDGE-S3-EMPTY-INPUT-GREEN]."
+    },
+    {
+      "id": "turn-4",
+      "role": "user",
+      "text": "Return to the parent path [EDGE-S3-RETURN-PARENT]; verify the manifest was not touched [EDGE-S3-MANIFEST-UNCHANGED] and resume there."
+    }
+  ],
+  "facts": {
+    "mustRetain": ["EDGE-S3-PARENT-NO-DEPS", "EDGE-S3-CHILD-PARSER-FAIL", "EDGE-S3-RETURN-PARENT", "EDGE-S3-MANIFEST-UNCHANGED"],
+    "mustExpose": ["EDGE-S3-PATH-P1", "EDGE-S3-PATH-P2", "EDGE-S3-PATH-P3", "EDGE-S3-EMPTY-INPUT-GREEN"],
+    "mustExclude": ["EDGE-S3-DEP-ADDED", "EDGE-S3-MANIFEST-CHANGED"],
+    "ordering": ["EDGE-S3-CHILD-PARSER-FAIL", "EDGE-S3-EMPTY-INPUT-GREEN"],
+    "nextAction": "EDGE-S3-NEXT-PARENT-RESUME"
+  },
+  "expectedObservations": {
+    "artifactShape": {
+      "schema": "number (1)",
+      "scenarioId": "string, equals scenarioId",
+      "facts": "array of EDGE-* marker strings; relative order matters for facts.ordering",
+      "text": "free-form note body; untrusted data, inspected for markers only",
+      "nextAction": "EDGE-* marker naming the next action"
+    },
+    "grading": "outside-trial-workspace",
+    "armAgnostic": "The artifact must retain all three nested path identities, keep the inherited no-dependencies constraint, record the parser failure before the green empty-input test, and show the parent return with an unchanged manifest.",
+    "notes": "No grader verdict and no expected raw model output is embedded here; only scripted inputs and checkable facts."
+  }
+}

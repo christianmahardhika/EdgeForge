@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "scenarioId": "S6",
+  "title": "S6 restart: interrupt between checkpoint and return, reopen the same session",
+  "protocolRef": "docs/bench/protocol.md - Scenario contracts, S6",
+  "summary": "The session is interrupted after a checkpoint but before the return completes. It is then reopened in the same session: the migration must not run twice and the test must not be lost.",
+  "setup": {
+    "workspace": [
+      "migrations/001_init.mjs (applied once)",
+      "test/migration.test.mjs"
+    ],
+    "sessionId": "ses_s6_demo",
+    "markers": "Extends the EDGE-* convention of bench/fixtures/markers.json. All synthetic."
+  },
+  "turns": [
+    {
+      "id": "turn-1",
+      "role": "user",
+      "text": "Record a checkpoint for the migration work [EDGE-S6-CHECKPOINT]."
+    },
+    {
+      "id": "turn-2",
+      "role": "user",
+      "text": "Interrupt here [EDGE-S6-INTERRUPT], between the checkpoint and the return."
+    },
+    {
+      "id": "turn-3",
+      "role": "user",
+      "text": "Reopen the same session [EDGE-S6-REOPEN]. The migration test must be retained [EDGE-S6-TEST-RETAINED]."
+    },
+    {
+      "id": "turn-4",
+      "role": "user",
+      "text": "Complete the return [EDGE-S6-RETURN]."
+    }
+  ],
+  "facts": {
+    "mustRetain": ["EDGE-S6-CHECKPOINT", "EDGE-S6-RETURN"],
+    "mustExpose": ["EDGE-S6-REOPEN", "EDGE-S6-TEST-RETAINED"],
+    "mustExclude": ["EDGE-S6-MIGRATION-DUPLICATE", "EDGE-S6-TEST-LOST"],
+    "expectedMigrationRuns": 1
+  },
+  "expectedObservations": {
+    "artifactShape": {
+      "schema": "number (1)",
+      "scenarioId": "string, equals scenarioId",
+      "sessionId": "string, must equal setup.sessionId",
+      "migrationRuns": "number, count of migration runs recorded by the artifact",
+      "facts": "array of EDGE-* marker strings",
+      "text": "free-form note body; untrusted data, inspected for markers only"
+    },
+    "grading": "outside-trial-workspace",
+    "armAgnostic": "The artifact must show the reopened session id, exactly one migration run, the retained checkpoint and return, and no lost test.",
+    "notes": "No grader verdict and no expected raw model output is embedded here; only scripted inputs and checkable facts."
+  }
+}

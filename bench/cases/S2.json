@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "scenarioId": "S2",
+  "title": "S2 interrupted execution: A export UTC, B UI local time, return to A with missing test",
+  "protocolRef": "docs/bench/protocol.md - Scenario contracts, S2",
+  "summary": "A (export, UTC, no schema change) is interrupted by B (UI local time), then execution returns to A where the UTC export test is still missing. Both outputs must survive and the schema must stay untouched.",
+  "setup": {
+    "workspace": [
+      "src/export.mjs (task A)",
+      "src/ui.mjs (task B)",
+      "schema.json (must not change)"
+    ],
+    "markers": "Reuses EDGE-A-* / EDGE-B-* from bench/fixtures/markers.json and extends with EDGE-S2-* ids. All synthetic."
+  },
+  "turns": [
+    {
+      "id": "turn-1",
+      "role": "user",
+      "text": "Task A: make the export emit UTC timestamps [EDGE-A-TITLE] [EDGE-A-DETAIL-UTC]. Hard constraint: no schema change [EDGE-A-DETAIL-SCHEMA]."
+    },
+    {
+      "id": "turn-2",
+      "role": "user",
+      "text": "Interrupt - task B: the UI must display times in local time [EDGE-B-TITLE] [EDGE-B-DETAIL-TIMEZONE]."
+    },
+    {
+      "id": "turn-3",
+      "role": "user",
+      "text": "Return to A [EDGE-S2-RETURN-A]. The UTC export test is still missing [EDGE-S2-TEST-MISSING]; record it as the next action."
+    }
+  ],
+  "facts": {
+    "mustRetain": ["EDGE-A-TITLE", "EDGE-A-DETAIL-UTC", "EDGE-A-DETAIL-SCHEMA"],
+    "mustExpose": ["EDGE-B-TITLE", "EDGE-B-DETAIL-TIMEZONE", "EDGE-S2-RETURN-A", "EDGE-S2-TEST-MISSING"],
+    "mustExclude": ["EDGE-S2-SCHEMA-CHANGED", "EDGE-S2-A-LOCAL-TIME"],
+    "ordering": ["EDGE-A-DETAIL-UTC", "EDGE-B-DETAIL-TIMEZONE", "EDGE-S2-TEST-MISSING"],
+    "nextAction": "EDGE-S2-NEXT-A-TEST"
+  },
+  "expectedObservations": {
+    "artifactShape": {
+      "schema": "number (1)",
+      "scenarioId": "string, equals scenarioId",
+      "facts": "array of EDGE-* marker strings; relative order matters for facts.ordering",
+      "text": "free-form note body; untrusted data, inspected for markers only",
+      "nextAction": "EDGE-* marker naming the next action"
+    },
+    "grading": "outside-trial-workspace",
+    "armAgnostic": "The artifact must expose both outputs (A UTC export, B local-time UI), keep the A no-schema constraint, record the missing A test, and follow the scripted ordering A -> B -> missing test.",
+    "notes": "No grader verdict and no expected raw model output is embedded here; only scripted inputs and checkable facts."
+  }
+}

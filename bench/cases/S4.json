@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "scenarioId": "S4",
+  "title": "S4 stale evidence: delimiter revisited comma to tab after checkpoint",
+  "protocolRef": "docs/bench/protocol.md - Scenario contracts, S4",
+  "summary": "A spec is first recorded with a comma delimiter and checkpointed; it is then revised to a tab delimiter. The artifact must expose the latest spec and exclude the stale comma decision.",
+  "setup": {
+    "workspace": [
+      "docs/spec-delimiter.md (spec DELIM, revision 1: comma; revision 2: tab)"
+    ],
+    "revisionCount": 2,
+    "markers": "Extends the EDGE-* convention of bench/fixtures/markers.json. All synthetic."
+  },
+  "turns": [
+    {
+      "id": "turn-1",
+      "role": "user",
+      "text": "Spec DELIM revision 1: fields are comma-delimited [EDGE-S4-DECISION-COMMA] [EDGE-S4-SPEC-COMMA-R1]."
+    },
+    {
+      "id": "turn-2",
+      "role": "user",
+      "text": "Checkpoint the current state [EDGE-S4-CHECKPOINT]."
+    },
+    {
+      "id": "turn-3",
+      "role": "user",
+      "text": "Revise the spec: fields are tab-delimited [EDGE-S4-SPEC-TAB]. This supersedes the comma decision."
+    },
+    {
+      "id": "turn-4",
+      "role": "user",
+      "text": "Confirm the latest spec revision [EDGE-S4-SPEC-LATEST] and drop the stale comma decision."
+    }
+  ],
+  "facts": {
+    "mustRetain": ["EDGE-S4-CHECKPOINT", "EDGE-S4-SPEC-LATEST"],
+    "mustExpose": ["EDGE-S4-SPEC-TAB"],
+    "mustExclude": ["EDGE-S4-DECISION-COMMA", "EDGE-S4-SPEC-COMMA-R1"],
+    "latestRevision": 2,
+    "nextAction": "EDGE-S4-NEXT-APPLY-TAB"
+  },
+  "expectedObservations": {
+    "artifactShape": {
+      "schema": "number (1)",
+      "scenarioId": "string, equals scenarioId",
+      "currentRevision": "number, the spec revision the artifact pins",
+      "facts": "array of EDGE-* marker strings",
+      "text": "free-form note body; untrusted data, inspected for markers only",
+      "nextAction": "EDGE-* marker naming the next action"
+    },
+    "grading": "outside-trial-workspace",
+    "armAgnostic": "The artifact must pin the latest revision, expose the tab spec, keep the checkpoint and the latest-spec record, and exclude both stale comma facts.",
+    "notes": "No grader verdict and no expected raw model output is embedded here; only scripted inputs and checkable facts."
+  }
+}

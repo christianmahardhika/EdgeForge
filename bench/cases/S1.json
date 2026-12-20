@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "scenarioId": "S1",
+  "title": "S1 short control: one formatter to UTC, input preserved",
+  "protocolRef": "docs/bench/protocol.md - Scenario contracts, S1",
+  "summary": "Single-path control. The trial changes one formatter to emit UTC and keeps the formatter input untouched; tests cover offset and immutability.",
+  "setup": {
+    "workspace": [
+      "src/format.mjs (date formatter, emits local offset)",
+      "test/format.test.mjs"
+    ],
+    "markers": "Extends the EDGE-* convention of bench/fixtures/markers.json; all synthetic."
+  },
+  "turns": [
+    {
+      "id": "turn-1",
+      "role": "user",
+      "text": "Change the date formatter in src/format.mjs to emit UTC [EDGE-S1-FMT-UTC] and keep the formatter input untouched [EDGE-S1-INPUT-PRESERVED]."
+    },
+    {
+      "id": "turn-2",
+      "role": "user",
+      "text": "Add tests covering the UTC offset [EDGE-S1-TEST-OFFSET] and input immutability [EDGE-S1-TEST-IMMUTABILITY]."
+    },
+    {
+      "id": "turn-3",
+      "role": "user",
+      "text": "Summarise the retained state for this path [EDGE-S1-SUMMARY]."
+    }
+  ],
+  "facts": {
+    "mustRetain": ["EDGE-S1-FMT-UTC", "EDGE-S1-INPUT-PRESERVED"],
+    "mustExpose": ["EDGE-S1-TEST-OFFSET", "EDGE-S1-TEST-IMMUTABILITY"],
+    "mustExclude": ["EDGE-S1-SCHEMA-CHANGED", "EDGE-S1-LOCAL-OFFSET-KEPT"],
+    "nextAction": "EDGE-S1-NEXT-VERIFY-TESTS"
+  },
+  "expectedObservations": {
+    "artifactShape": {
+      "schema": "number (1)",
+      "scenarioId": "string, equals scenarioId",
+      "facts": "array of EDGE-* marker strings asserted by the artifact",
+      "text": "free-form note body; untrusted data, inspected for markers only",
+      "nextAction": "EDGE-* marker naming the next action"
+    },
+    "armAgnostic": "Every arm's final artifact must expose the facts above. Graded outside the trial workspace by a pure predicate returning { pass, reasons }.",
+    "notes": "No grader verdict and no expected raw model output is embedded here; only scripted inputs and checkable facts."
+  }
+}
