@@ -200,6 +200,12 @@ Rules for this log:
 - **Pre-existing observation:** package.json `files` lists cli.mjs/index.mjs/storage.mjs/package.json only — `src/project.mjs` (and now src/graph.mjs, src/snapshot.mjs) are not shipped by npm pack; the package is private:true and harnesses copy plugin files explicitly (LN-021 extractFrozen pattern). No package.json change was made or needed here.
 - **Impact:** F/G lanes can build projection and lifecycle on a validated, scoped snapshot store. The reason strings are the stable contract — reformatting them requires updating consumers. Graph traversal in memory remains the source of truth; SQLite/FTS stays a disposable acceleration index only.
 
+## LN-027 — M/O audit remains inconclusive and blocked
+
+- Cards: M01–M09, O01–O06. Date: 2026-12-21.
+- **Observed:** `bench/out/verdict.md` records an inconclusive M verdict: the repository has runtime/mechanism evidence but no executed paired M-track outcomes, denominators, or trial-level spend/latency dataset. `docs/research/extensions.md` records O01–O06 blocked with exact prerequisites; no external capability probe was run.
+- **Impact:** M cards requiring comparative trial metrics remain unchecked; only M01 is checked for the integrity audit. All O cards remain unchecked. Protocol estimates and feasibility runs must not be promoted to comparative trial results.
+
 ## LN-026 — F lane landed: waypoint parsing, residual budget and committed-waypoint wiring (unit-proven)
 
 - Cards: F01–F16 (docs/tasks/F-waypoint.md); F17 (bench replay after restart) deferred to the bench lane. Date: 2026-12-20. Commits: `e36d55f` (F01–F10 — src/waypoint.mjs + 16 tests), `604d1f3` (F11–F15 generic helpers computeBudget/applyBudget + src/budget.test.mjs), `854e032` (F16 — index.mjs hook wiring + cmp.test.mjs hook test), `d8317c8` (F11–F15 wire-up into projectRequest + 9 tests). `npm test` progression 166 (baseline) → 182 (F01–F10) → 207 (lane complete); the wire-up commit adds 9 tests over the `9b38606` baseline of 198.
