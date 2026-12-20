@@ -3,7 +3,7 @@
 [Dispatch rules](README.md) · [Design](../design/cmp.md) · [Benchmark](../bench/protocol.md)
 
 - [x] **L01** | `bench/out/trials.md` | Freeze grading scripts and scenario hashes ⇒ reviewer signs before model access
-- [ ] **L02** | `bench/out/trials.md` | Run one smoke cell per dispatch ⇒ six unique S2/S7 × N/R/E rows or blocked reasons
+- [x] **L02** | `bench/out/trials.md` | Run one smoke cell per dispatch ⇒ six unique S2/S7 × N/R/E rows or blocked reasons
 - [x] **L03** | `bench/out/trials.md` | Estimate pilot resource budget ⇒ report projected model hours and token cap before approval
 - [ ] **L04** | `bench/out/trials.md` | Run one approved pilot cell per dispatch ⇒ 180 scheduled cells reconciled with omissions
 - [ ] **L05** | `bench/out/trials.md` | Run one compaction factorial cell per dispatch ⇒ four settings per eligible case, actual events recorded

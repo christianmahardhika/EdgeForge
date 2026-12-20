@@ -185,3 +185,18 @@ Binding rules (protocol.md lines 20 and 48):
 - Holdout case files for HP1–HE3 are created later as new entries under the L01 append-only re-freeze discipline; hash table v1 is not rewritten.
 
 Dependency: K01 gate, `model.checkpointHash: null`; no holdout run occurs until K01 clears and reviewer sign-off is complete. The frozen task list and arm order above are protocol-only and carry no measurements.
+
+## L02 — Smoke cells (blocked, no live model access)
+
+Date: 2026-12-21. Status: **blocked**. No live model trial was run. The six required unique cells (S2/S7 × N/R/E) are recorded as blocked rather than fabricated measurements.
+
+| Cell | Status | Exact blocking reason |
+|---|---|---|
+| S2 × N | BLOCKED | reviewer sign-off: user acknowledgment of the L01 freeze sign-off is pending; model access is not permitted until sign-off is complete |
+| S2 × R | BLOCKED | reviewer sign-off: user acknowledgment of the L01 freeze sign-off is pending; model access is not permitted until sign-off is complete |
+| S2 × E | BLOCKED | reviewer sign-off: user acknowledgment of the L01 freeze sign-off is pending; model access is not permitted until sign-off is complete |
+| S7 × N | BLOCKED | reviewer sign-off: user acknowledgment of the L01 freeze sign-off is pending; model access is not permitted until sign-off is complete |
+| S7 × R | BLOCKED | reviewer sign-off: user acknowledgment of the L01 freeze sign-off is pending; model access is not permitted until sign-off is complete |
+| S7 × E | BLOCKED | reviewer sign-off: user acknowledgment of the L01 freeze sign-off is pending; model access is not permitted until sign-off is complete |
+
+Protocol-safe local checks completed: current `bench/manifest.json` contains the K01 source checkpoint digest and tokenizer artifact; the frozen-surface hashes for `bench/manifest.json` and `bench/run.mjs` match the recorded K01 re-freeze entry; and `npm test` passes (213/213). These checks do not constitute model evidence. L04–L06 and L10 remain blocked pending reviewer sign-off, model access, and the required approval.
