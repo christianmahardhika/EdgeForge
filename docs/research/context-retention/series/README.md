@@ -1,6 +1,6 @@
 # M02–M08: retention mechanisms and hosted pilot design
 
-**2026-12-20 | Offline mechanism results.** [Source papers and planned comparisons](../plan.md) · [Measured output](mechanics.txt)
+**2026-12-20 | Offline mechanism results.** [Source papers and planned comparisons](../plan.md)
 
 These checks are not the OpenCode integration, a reproduction of the papers, or a model benchmark. Live inference is intentionally deferred to the local laptop track.
 
@@ -34,7 +34,7 @@ Hypothesis: source revision and task dependencies each eliminate a different cla
 
 ## Reproduce or extend
 
-From this directory, Python 3.10+ standard library only. `python3 -B mechanics.py` is offline. Compare stdout with `mechanics.txt`. The two scripts are research-only; no plugin dependencies change.
+The original M02–M08 runner and raw output are not included in this archive. The figures above are historical observations, not part of the M01 replay.
 
 The offline fixture enumerates deterministic retention, folding, placement, restore, policy, revision and changed-requirement checks. Live inference is deferred to the local-laptop track; do not pool model or host results.
 

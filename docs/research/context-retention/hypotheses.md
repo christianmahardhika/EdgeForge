@@ -1,0 +1,94 @@
+# EdgeForge: sharper decisions and durable solutions on small models
+
+[Protocol](protocol.md) · [Eight supporting studies](evidence.md) · [Earlier M01–M08 work](plan.md) · [Execution queue](../../tasks/README.md)
+
+**Status: proposed, not measured.** Do not replace the host or duplicate memory. The question is whether an optional, training-free intervention improves verified work at equal total token budget. The plugin may surface evidence; the agent chooses actions, the host executes them and independent graders judge the result.
+
+## Start here
+
+1. Refresh [A](../../tasks/A-baseline.md) and [B](../../tasks/B-native-differential.md) for the actual laptop. Pin the intended Qwen4 35B-A3B artifact, quantization and runtime before attributing results. Record missing dependencies as blocked, not zero. Reuse J/K for fixtures and measurement; these research checks do not authorize E–I implementation.
+2. For each pinned build record native capability, documented interface, observed behavior, residual failure and optional intervention. OpenCode: test tuned compaction and resume first. Kiro: test specs, steering, memory and hooks. Antigravity App: test plans, artifacts, rules and resume. Only use supported interfaces. Hosted baselines are references; Antigravity SDK local is a separate replication. Never pool these scores.
+3. First development slice: H6 and H7 independently on proposed S11. Then H1 → H2/H3; H4 → H8; H5 → H9. H10 confirms the smallest surviving challenger. Stop any lane without a reproducible gap. Check S1 for short-task harm throughout.
+4. For each hypothesis run cards in order. Dispatch one case, arm and replicate at a time. Follow the [trial rules](../../bench/protocol.md) and stricter [all-in gates](protocol.md). Never expose hidden oracles. Save sanitized attempts in `bench/out/runs.jsonl`; attach a paired result, interval, cost, evidence reference and decision to each completed hypothesis. Missing events or underpowered samples mean **inconclusive**, not equivalence.
+
+## Hypothesis cards
+
+### H1 — Selective evidence beats recency
+
+- [ ] **H1.01** Move the only valid audit ID across early and late S2 reads; interleave an unrelated branch.
+- [ ] **H1.02** Validate the grader rejects a plausible but unrelated ID and accepts the current one.
+- [ ] **H1.03** Compare tuned native, plain notes, last-k and automatically selected evidence at matched allowance.
+- [ ] **H1.04** Measure first correct return and hidden artifact pass separately from marker visibility.
+- [ ] **H1.05** Keep selection only if it beats simpler controls; hand-pinning is an upper bound.
+
+### H2 — Decision checkpoints improve inference beyond recall
+
+- [ ] **H2.01** Construct mirrored S11 cases where new evidence contradicts the initial diagnosis.
+- [ ] **H2.02** Check that either valid diagnostic route passes and repeating a refuted explanation fails.
+- [ ] **H2.03** Present identical facts as plain notes or a hypothesis, counterexample and open question. Never supply the answer.
+- [ ] **H2.04** Count correct revisions, repeated failed probes and correct patches.
+- [ ] **H2.05** Retain decision fields only for incremental gains with equal facts.
+
+### H3 — Revision checks prevent stale decisions
+
+- [ ] **H3.01** Pair S4/S12 dependency edits with unrelated edits, including dirty working trees.
+- [ ] **H3.02** Check stale passes cannot certify changed behavior; unknown ownership requires a recheck.
+- [ ] **H3.03** Compare evidence alone with the same selection plus revision validation.
+- [ ] **H3.04** Count stale use, unnecessary reruns and final regressions.
+- [ ] **H3.05** Prefer targeted revalidation; reject a policy that silently drops required facts on overflow.
+
+### H4 — Targeted checks outperform generic reflection
+
+- [ ] **H4.01** Prepare ambiguous S11 repairs and easy controls with identical public evidence.
+- [ ] **H4.02** Reject symptom suppression and accept alternate implementations using hidden behavior tests.
+- [ ] **H4.03** At the same review points compare no review, generic critique and a request for a counterexample.
+- [ ] **H4.04** Measure patch corrections, correct-to-wrong flips and all review tokens.
+- [ ] **H4.05** Keep a review prompt only if outcomes justify it; leave timing to H8.
+
+### H5 — Long queues amplify continuity benefits
+
+- [ ] **H5.01** Build isolated, interleaved and dependent workloads at 5 and 20 tasks; gate 50/100 on pilot cost.
+- [ ] **H5.02** Rotate independent task positions while preserving dependency order and balance difficulty.
+- [ ] **H5.03** Compare native resume, notes and the simplest surviving continuity aid with and without restart.
+- [ ] **H5.04** Estimate early-minus-late pass loss by arm; count unfinished tasks against the queue.
+- [ ] **H5.05** Restrict support to the horizons and interruption types with demonstrated gains.
+
+### H6 — Execution differences sharpen diagnosis
+
+- [ ] **H6.01** Create S11 twins: duplicate dispatch versus worker retry, plus a no-reproducer variant.
+- [ ] **H6.02** Check the hidden grader distinguishes both causes and accepts justified uncertainty without a reproducer.
+- [ ] **H6.03** Compare raw public logs, size-matched neutral excerpts and an automatically derived first divergence.
+- [ ] **H6.04** Score correct cause before edits, first-patch pass and final pass including tracing cost.
+- [ ] **H6.05** Reject a diagnostic aid that needs private traces, supplied fixes or manual curation.
+
+### H7 — Discriminating probes improve repair quality
+
+- [ ] **H7.01** Use S11 twins with the same symptom and opposite causes; keep each twin hidden from the other.
+- [ ] **H7.02** Run proposed probes offline on both variants; require observably different outcomes.
+- [ ] **H7.03** Compare neutral test selection with a request to distinguish causes. Separately supply identical results to test interpretation.
+- [ ] **H7.04** Separate probe validity, interpretation and final patch correctness; include legitimate repeat purchases.
+- [ ] **H7.05** Prefer a test-selection hint only if better probes also improve repairs.
+
+### H8 — Sparse intervention beats continuous guidance
+
+- [ ] **H8.01** Freeze one brief and a trigger for contradictory observations or an unchanged repeated failure.
+- [ ] **H8.02** Verify trigger exposure and non-exposure on known failing and already-correct prefixes.
+- [ ] **H8.03** Compare silent, every-turn and triggered delivery of the same brief on matched states.
+- [ ] **H8.04** Report opportunity count, intervention rate, harmful flips, total spend and p95 time.
+- [ ] **H8.05** Default to silence where timing adds no value; never suppress native rules.
+
+### H9 — Dependency-aware rechecks preserve earlier work
+
+- [ ] **H9.01** Create S12 with shared code, a changed delimiter, an unrelated edit and an interrupted return.
+- [ ] **H9.02** Validate hidden tests catch broken prior behavior but respect intentionally superseded requirements.
+- [ ] **H9.03** Compare native checks, full reruns and targeted dependency reminders under the same queue cap.
+- [ ] **H9.04** Rerun all valid hidden checks at the end; count surviving tasks / assigned tasks and broken prior passes.
+- [ ] **H9.05** Keep targeted reminders only if durable results justify maintenance and rerun costs.
+
+### H10 — A minimal companion recovers native failures without offsetting harm
+
+- [ ] **H10.01** Freeze one challenger on development data; reserve independent repair and non-repair families.
+- [ ] **H10.02** Check graders against good, shortcut and incorrect patches before revealing held-out cases.
+- [ ] **H10.03** Randomize paired complete runs against best native and plain notes; include native successes, not just failures.
+- [ ] **H10.04** Report rescues / native failures, harms / native successes and (rescues − harms) / all pairs. Undefined ratios stay undefined.
+- [ ] **H10.05** Apply the protocol gates per deployment. Record reuse, template, opt-in plugin, reject or defer with uncertainty and rollback. No model-wide claim from one checkpoint.

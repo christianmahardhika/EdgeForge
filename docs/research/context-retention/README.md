@@ -6,6 +6,12 @@ Keep the smallest piece of evidence needed to resume a task, not necessarily the
 
 [M02–M08 mechanism checks](series/README.md) · [M01 results and hypotheses](results.md) · [Research plan and sources](plan.md) · [EdgeForge design](../../design/cmp.md) · [Native evaluation protocol](../../bench/protocol.md)
 
+## Next: small-model reasoning and solution quality
+
+[H1–H10 task breakdown](hypotheses.md) · [Research-to-design protocol](protocol.md) · [Literature review and BibTeX](evidence.md)
+
+These are proposed comparisons, not new benchmark results. Start with native behavior and test only the remaining gaps.
+
 ## What is reproducible here?
 
 Run from the repository root with Node 22+:
