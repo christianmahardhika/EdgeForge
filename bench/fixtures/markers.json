@@ -1,0 +1,24 @@
+{
+  "allow": [
+    "EDGE-A-TITLE",
+    "EDGE-A-DETAIL-UTC",
+    "EDGE-A-DETAIL-SCHEMA",
+    "EDGE-B-TITLE",
+    "EDGE-B-DETAIL-TIMEZONE",
+    "EDGE-B-DETAIL-COLOR"
+  ],
+  "a": {
+    "title": "EDGE-A-TITLE",
+    "details": [
+      "EDGE-A-DETAIL-UTC",
+      "EDGE-A-DETAIL-SCHEMA"
+    ]
+  },
+  "b": {
+    "title": "EDGE-B-TITLE",
+    "details": [
+      "EDGE-B-DETAIL-TIMEZONE",
+      "EDGE-B-DETAIL-COLOR"
+    ]
+  }
+}
