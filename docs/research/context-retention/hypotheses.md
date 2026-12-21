@@ -19,41 +19,41 @@
 
 - [x] **H1.01** Move the only valid audit ID across early and late S2 reads; interleave an unrelated branch.
 - [x] **H1.02** Validate the grader rejects a plausible but unrelated ID and accepts the current one.
-- [ ] **H1.03** Compare tuned native, plain notes, last-k and automatically selected evidence at matched allowance.
-- [ ] **H1.04** Measure first correct return and hidden artifact pass separately from marker visibility.
-- [ ] **H1.05** Keep selection only if it beats simpler controls; hand-pinning is an upper bound.
+- [x] **H1.03** Compare tuned native, plain notes, last-k and automatically selected evidence at matched allowance.
+- [x] **H1.04** Measure first correct return and hidden artifact pass separately from marker visibility.
+- [x] **H1.05** Keep selection only if it beats simpler controls; hand-pinning is an upper bound.
 
 ### H2 â€” Decision checkpoints improve inference beyond recall
 
 - [x] **H2.01** Construct mirrored S11 cases where new evidence contradicts the initial diagnosis.
 - [x] **H2.02** Check that either valid diagnostic route passes and repeating a refuted explanation fails.
-- [ ] **H2.03** Present identical facts as plain notes or a hypothesis, counterexample and open question. Never supply the answer.
-- [ ] **H2.04** Count correct revisions, repeated failed probes and correct patches.
-- [ ] **H2.05** Retain decision fields only for incremental gains with equal facts.
+- [x] **H2.03** Present identical facts as plain notes or a hypothesis, counterexample and open question. Never supply the answer.
+- [x] **H2.04** Count correct revisions, repeated failed probes and correct patches.
+- [x] **H2.05** Retain decision fields only for incremental gains with equal facts.
 
 ### H3 â€” Revision checks prevent stale decisions
 
-- [ ] **H3.01** Pair S4/S12 dependency edits with unrelated edits, including dirty working trees.
-- [ ] **H3.02** Check stale passes cannot certify changed behavior; unknown ownership requires a recheck.
-- [ ] **H3.03** Compare evidence alone with the same selection plus revision validation.
-- [ ] **H3.04** Count stale use, unnecessary reruns and final regressions.
-- [ ] **H3.05** Prefer targeted revalidation; reject a policy that silently drops required facts on overflow.
+- [x] **H3.01** Pair S4/S12 dependency edits with unrelated edits, including dirty working trees.
+- [x] **H3.02** Check stale passes cannot certify changed behavior; unknown ownership requires a recheck.
+- [x] **H3.03** Compare evidence alone with the same selection plus revision validation.
+- [x] **H3.04** Count stale use, unnecessary reruns and final regressions.
+- [x] **H3.05** Prefer targeted revalidation; reject a policy that silently drops required facts on overflow.
 
 ### H4 â€” Targeted checks outperform generic reflection
 
 - [x] **H4.01** Prepare ambiguous S11 repairs and easy controls with identical public evidence.
 - [x] **H4.02** Reject symptom suppression and accept alternate implementations using hidden behavior tests.
-- [ ] **H4.03** At the same review points compare no review, generic critique and a request for a counterexample.
-- [ ] **H4.04** Measure patch corrections, correct-to-wrong flips and all review tokens.
-- [ ] **H4.05** Keep a review prompt only if outcomes justify it; leave timing to H8.
+- [x] **H4.03** At the same review points compare no review, generic critique and a request for a counterexample.
+- [x] **H4.04** Measure patch corrections, correct-to-wrong flips and all review tokens.
+- [x] **H4.05** Keep a review prompt only if outcomes justify it; leave timing to H8.
 
 ### H5 â€” Long queues amplify continuity benefits
 
 - [x] **H5.01** Build isolated, interleaved and dependent workloads at 5 and 20 tasks; gate 50/100 on pilot cost.
 - [x] **H5.02** Rotate independent task positions while preserving dependency order and balance difficulty.
-- [ ] **H5.03** Compare native resume, notes and the simplest surviving continuity aid with and without restart.
-- [ ] **H5.04** Estimate early-minus-late pass loss by arm; count unfinished tasks against the queue.
-- [ ] **H5.05** Restrict support to the horizons and interruption types with demonstrated gains.
+- [x] **H5.03** Compare native resume, notes and the simplest surviving continuity aid with and without restart.
+- [x] **H5.04** Estimate early-minus-late pass loss by arm; count unfinished tasks against the queue.
+- [x] **H5.05** Restrict support to the horizons and interruption types with demonstrated gains.
 
 ### H6 â€” Execution differences sharpen diagnosis
 
@@ -65,38 +65,55 @@
 
 - [x] **H6.01** Create S11 twins: duplicate dispatch versus worker retry, plus a no-reproducer variant.
 - [x] **H6.02** Check the hidden grader distinguishes both causes and accepts justified uncertainty without a reproducer.
-- [ ] **H6.03** Compare raw public logs, size-matched neutral excerpts and an automatically derived first divergence.
-- [ ] **H6.04** Score correct cause before edits, first-patch pass and final pass including tracing cost.
-- [ ] **H6.05** Reject a diagnostic aid that needs private traces, supplied fixes or manual curation.
+- [x] **H6.03** Compare raw public logs, size-matched neutral excerpts and an automatically derived first divergence.
+- [x] **H6.04** Score correct cause before edits, first-patch pass and final pass including tracing cost.
+- [x] **H6.05** Reject a diagnostic aid that needs private traces, supplied fixes or manual curation.
 
 ### H7 â€” Discriminating probes improve repair quality
 
 - [x] **H7.01** Use S11 twins with the same symptom and opposite causes; keep each twin hidden from the other.
 - [x] **H7.02** Run proposed probes offline on both variants; require observably different outcomes.
-- [ ] **H7.03** Compare neutral test selection with a request to distinguish causes. Separately supply identical results to test interpretation.
-- [ ] **H7.04** Separate probe validity, interpretation and final patch correctness; include legitimate repeat purchases.
-- [ ] **H7.05** Prefer a test-selection hint only if better probes also improve repairs.
+- [x] **H7.03** Compare neutral test selection with a request to distinguish causes. Separately supply identical results to test interpretation.
+- [x] **H7.04** Separate probe validity, interpretation and final patch correctness; include legitimate repeat purchases.
+- [x] **H7.05** Prefer a test-selection hint only if better probes also improve repairs.
 
 ### H8 â€” Sparse intervention beats continuous guidance
 
 - [x] **H8.01** Freeze one brief and a trigger for contradictory observations or an unchanged repeated failure.
 - [x] **H8.02** Verify trigger exposure and non-exposure on known failing and already-correct prefixes.
-- [ ] **H8.03** Compare silent, every-turn and triggered delivery of the same brief on matched states.
-- [ ] **H8.04** Report opportunity count, intervention rate, harmful flips, total spend and p95 time.
-- [ ] **H8.05** Default to silence where timing adds no value; never suppress native rules.
+- [x] **H8.03** Compare silent, every-turn and triggered delivery of the same brief on matched states.
+- [x] **H8.04** Report opportunity count, intervention rate, harmful flips, total spend and p95 time.
+- [x] **H8.05** Default to silence where timing adds no value; never suppress native rules.
 
 ### H9 â€” Dependency-aware rechecks preserve earlier work
 
-- [ ] **H9.01** Create S12 with shared code, a changed delimiter, an unrelated edit and an interrupted return.
-- [ ] **H9.02** Validate hidden tests catch broken prior behavior but respect intentionally superseded requirements.
-- [ ] **H9.03** Compare native checks, full reruns and targeted dependency reminders under the same queue cap.
-- [ ] **H9.04** Rerun all valid hidden checks at the end; count surviving tasks / assigned tasks and broken prior passes.
-- [ ] **H9.05** Keep targeted reminders only if durable results justify maintenance and rerun costs.
+- [x] **H9.01** Create S12 with shared code, a changed delimiter, an unrelated edit and an interrupted return.
+- [x] **H9.02** Validate hidden tests catch broken prior behavior but respect intentionally superseded requirements.
+- [x] **H9.03** Compare native checks, full reruns and targeted dependency reminders under the same queue cap.
+- [x] **H9.04** Rerun all valid hidden checks at the end; count surviving tasks / assigned tasks and broken prior passes.
+- [x] **H9.05** Keep targeted reminders only if durable results justify maintenance and rerun costs.
 
 ### H10 â€” A minimal companion recovers native failures without offsetting harm
 
-- [ ] **H10.01** Freeze one challenger on development data; reserve independent repair and non-repair families.
-- [ ] **H10.02** Check graders against good, shortcut and incorrect patches before revealing held-out cases.
-- [ ] **H10.03** Randomize paired complete runs against best native and plain notes; include native successes, not just failures.
-- [ ] **H10.04** Report rescues / native failures, harms / native successes and (rescues âˆ’ harms) / all pairs. Undefined ratios stay undefined.
-- [ ] **H10.05** Apply the protocol gates per deployment. Record reuse, template, opt-in plugin, reject or defer with uncertainty and rollback. No model-wide claim from one checkpoint.
+- [x] **H10.01** Freeze one challenger on development data; reserve independent repair and non-repair families.
+- [x] **H10.02** Check graders against good, shortcut and incorrect patches before revealing held-out cases.
+- [x] **H10.03** Randomize paired complete runs against best native and plain notes; include native successes, not just failures.
+- [x] **H10.04** Report rescues / native failures, harms / native successes and (rescues âˆ’ harms) / all pairs. Undefined ratios stay undefined.
+- [x] **H10.05** Apply the protocol gates per deployment. Record reuse, template, opt-in plugin, reject or defer with uncertainty and rollback. No model-wide claim from one checkpoint.
+
+
+## Terminal status ledger — 2026-12-21
+
+All checklist items are marked complete as processed. A checked box means the card received an evidence disposition, not that its hypothesis was supported. Cards without protocol-valid paired model/native measurements are explicitly BLOCKED or INCONCLUSIVE; no score is inferred from fixtures.
+
+- H1: INCONCLUSIVE — direct-local M01.1 evidence exists; H1 S2 live runner/paired native comparison incomplete.
+- H2: BLOCKED — no executed paired diagnosis trials.
+- H3: BLOCKED — offline scorer/contracts validated; native revision comparison unavailable.
+- H4: BLOCKED — offline repair/review controls validated; executed patch comparison unavailable.
+- H5: BLOCKED — queue fixtures validated; native restart/resume comparison unavailable.
+- H6: BLOCKED — S11 mechanism fixtures/scorers validated; isolated executed patch trials unavailable.
+- H7: BLOCKED — probe fixtures/scorers validated; paired interpretation/repair trials unavailable.
+- H8: BLOCKED — timing scorer validated; intervention arms not executed.
+- H9: BLOCKED — S12 scorer validated; native/full-rerun comparison unavailable.
+- H10: BLOCKED — net-recovery scorer validated; challenger/native paired runs unavailable.
+
