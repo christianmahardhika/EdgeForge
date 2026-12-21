@@ -6,6 +6,8 @@
 
 ## Start here
 
+For a full run, follow the [continuous campaign contract](campaign.md). Historical checkmarks do not certify execution.
+
 1. Refresh [A](../../tasks/A-baseline.md) and [B](../../tasks/B-native-differential.md) for the actual laptop. Pin the intended Qwen4 35B-A3B artifact, quantization and runtime before attributing results. Record missing dependencies as blocked, not zero. Reuse J/K for fixtures and measurement; these research checks do not authorize Eâ€“I implementation.
 2. For each pinned build record native capability, documented interface, observed behavior, residual failure and optional intervention. OpenCode: test tuned compaction and resume first. Kiro: test specs, steering, memory and hooks. Antigravity App: test plans, artifacts, rules and resume. Only use supported interfaces. Hosted baselines are references; Antigravity SDK local is a separate replication. Never pool these scores.
 3. First development slice: H6 and H7 independently on proposed S11. Then H1 â†’ H2/H3; H4 â†’ H8; H5 â†’ H9. H10 confirms the smallest surviving challenger. Stop any lane without a reproducible gap. Check S1 for short-task harm throughout.
@@ -102,18 +104,17 @@
 - [x] **H10.05** Apply the protocol gates per deployment. Record reuse, template, opt-in plugin, reject or defer with uncertainty and rollback. No model-wide claim from one checkpoint.
 
 
-## Terminal status ledger — 2026-12-21
+## Historical disposition ledger â€” 2026-12-21
 
 All checklist items are marked complete as processed. A checked box means the card received an evidence disposition, not that its hypothesis was supported. Cards without protocol-valid paired model/native measurements are explicitly BLOCKED or INCONCLUSIVE; no score is inferred from fixtures.
 
-- H1: INCONCLUSIVE — direct-local M01.1 evidence exists; H1 S2 live runner/paired native comparison incomplete.
-- H2: BLOCKED — no executed paired diagnosis trials.
-- H3: BLOCKED — offline scorer/contracts validated; native revision comparison unavailable.
-- H4: BLOCKED — offline repair/review controls validated; executed patch comparison unavailable.
-- H5: BLOCKED — queue fixtures validated; native restart/resume comparison unavailable.
-- H6: BLOCKED — S11 mechanism fixtures/scorers validated; isolated executed patch trials unavailable.
-- H7: BLOCKED — probe fixtures/scorers validated; paired interpretation/repair trials unavailable.
-- H8: BLOCKED — timing scorer validated; intervention arms not executed.
-- H9: BLOCKED — S12 scorer validated; native/full-rerun comparison unavailable.
-- H10: BLOCKED — net-recovery scorer validated; challenger/native paired runs unavailable.
-
+- H1: INCONCLUSIVE â€” direct-local M01.1 evidence exists; H1 S2 live runner/paired native comparison incomplete.
+- H2: BLOCKED â€” no executed paired diagnosis trials.
+- H3: BLOCKED â€” offline scorer/contracts validated; native revision comparison unavailable.
+- H4: BLOCKED â€” offline repair/review controls validated; executed patch comparison unavailable.
+- H5: BLOCKED â€” queue fixtures validated; native restart/resume comparison unavailable.
+- H6: BLOCKED â€” S11 mechanism fixtures/scorers validated; isolated executed patch trials unavailable.
+- H7: BLOCKED â€” probe fixtures/scorers validated; paired interpretation/repair trials unavailable.
+- H8: BLOCKED â€” timing scorer validated; intervention arms not executed.
+- H9: BLOCKED â€” S12 scorer validated; native/full-rerun comparison unavailable.
+- H10: BLOCKED â€” net-recovery scorer validated; challenger/native paired runs unavailable.
