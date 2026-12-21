@@ -4,4 +4,5 @@ node_modules/
 bench/out/runs.jsonl
 bench/out/local-m011.jsonl
 bench/out/local-h6.jsonl
+bench/out/local-h7.jsonl
 coverage/

@@ -16,6 +16,10 @@ All three attempts, including M, used 2,935 tokens and 12,400 ms. E used 338 few
 
 Run `8a9d73db-f4ae-467a-baa4-fd5aa430af00` measured Qwen4 local arm M with visible evidence: exact pass, 591 input, 78 output, 669 total tokens, 2,559 ms, one call. Compared with case 0 M, retaining the late audit ID changed abstention to exact completion. This supports an evidence-visibility mechanism for these two cases, not a general H1 result. A matched case-2 raw/E comparison remains needed; all three case-0 attempts and this case-2 attempt remain in `bench/out/local-m011.jsonl`.
 
+## H7 direct-local pilot — Qwen4
+
+The H7 adapter ran four one-call attempts on S11 variants a/b across neutral and distinguish-causes policies. All had complete telemetry but returned invalid JSON under the 512-token cap: `probeValid=false`, `interpretationCorrect=false`. Input was 47 tokens and output reached 512 on each; latency was 6,946–8,494 ms. These are measured failures, not missing attempts. H7 remains INCONCLUSIVE/BLOCKED for repair quality because no patch was executed and the model response format did not satisfy the structured contract. The earlier M01.1 raw run is not an H7 result.
+
 ## Direct-local paired control — case 2 raw vs M
 
 ## H6 local development smoke — Qwen4
