@@ -7,7 +7,7 @@ import {reviewBrief,reviewPrefix} from './fixtures/review.mjs'
 import {buildH6Request} from './run-h6-local.mjs'
 import {buildH7Request} from './adapters/qwen-local.mjs'
 
-export const MODEL='openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
+export const MODEL='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
 export function taskFor(h,caseId,arm,{position='early',revision='dependency',mode='dependent',rotation=0,review='shortcut'}={}) {
   const spec=HYPOTHESES[h]
   if (!spec?.cases?.includes(caseId) || !spec.arms.includes(arm)) throw new RangeError('missing task or arm')

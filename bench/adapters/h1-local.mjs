@@ -2,7 +2,7 @@ import {buildBehavioralRequest} from '../run-hypothesis-behavioral.mjs'
 import {validateLoopback} from './qwen-local.mjs'
 import {randomUUID} from 'node:crypto'
 import {appendFileSync,mkdirSync} from 'node:fs'
-const MODEL='openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
+const MODEL='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
 export const H1_ARMS=Object.freeze(['raw','masking','selected-evidence'])
 export function buildH1LiveRequest(position='early',arm='raw') {
   const policy={'raw':'native','masking':'last-k','selected-evidence':'evidence'}[arm]??arm

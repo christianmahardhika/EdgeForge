@@ -3,7 +3,7 @@ import {validateLoopback} from './qwen-local.mjs'
 import {randomUUID} from 'node:crypto'
 import {appendFileSync,mkdirSync} from 'node:fs'
 import {oracleH2} from '../oracles/H2.mjs'
-const MODEL='openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
+const MODEL='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
 export function buildH2Request(variant,arm='plain') {
   return buildBehavioralRequest({hypothesis:'H2',caseId:`S11-${variant}`,arm})
 }
