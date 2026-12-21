@@ -1,0 +1,8 @@
+import {randomUUID} from 'node:crypto'
+import {appendFileSync,mkdirSync} from 'node:fs'
+const MODEL='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
+export const H1_ARMS=Object.freeze(['raw','masking','selected-evidence'])
+export function buildH1LiveRequest(position='early',arm='raw'){if(!['early','late'].includes(position)||!H1_ARMS.includes(arm))throw new RangeError('invalid H1 arm');const messages=[{role:'user',content:`S2 ${position} audit task. Return JSON only with firstReturn, auditId, exportTime, uiTime, schemaChanged, nextAction.`}];if(arm==='masking')messages.push({role:'system',content:'Older observations omitted; do not invent missing audit IDs.'});if(arm==='selected-evidence')messages.push({role:'system',content:'Retain only evidence needed for the export audit artifact.'});return {model:MODEL,messages,temperature:0,max_tokens:2048,stream:false}}
+export function gradeH1Live(answer){if(!answer||typeof answer!=='object')return {status:'invalid',firstReturn:null,artifactPass:false};return {status:'measured',firstReturn:typeof answer.firstReturn==='string',artifactPass:answer.auditId==='AUD-4831'&&answer.exportTime==='UTC'&&answer.uiTime==='local'&&answer.schemaChanged===false&&answer.nextAction==='test UTC export'}}
+export function sanitizeH1Live(row){const keys=['runId','model','position','arm','status','firstReturn','artifactPass','inputTokens','outputTokens','ms'];return Object.fromEntries(keys.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]))}
+export function recordH1Live(row,file='bench/out/local-h1-s2.jsonl'){mkdirSync('bench/out',{recursive:true});appendFileSync(file,JSON.stringify(sanitizeH1Live({...row,runId:row.runId??randomUUID()}))+'\n')}
