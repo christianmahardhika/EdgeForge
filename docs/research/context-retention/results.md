@@ -24,6 +24,10 @@ Four paired attempts ran on S11 variants a/b with plain and structured arms. Var
 
 A one-cell-per-hypothesis behavioral-driver smoke ran H1–H10 against the active local Strata endpoint using case `S2` for H1 and `S11` for the remaining cards, arm `baseline`, and a generic task cue. Results: H1/H3/H4/H5/H7/H8/H9/H10 returned invalid JSON; H2 and H6 parsed and the current trusted data-only harness produced `REJECTED`. Input was 59–61 tokens; output was 875–2048 tokens. These are campaign-driver integration results only, not hypothesis evidence: the generic task cue did not supply each card's real fixture, and the trusted harness received model fields as data rather than executing a real model-generated patch against a hidden behavioral grader. Native paired baseline remains unavailable.
 
+## Fixture-bound behavioral campaign pilot — Strata Qwen4
+
+The behavioral driver was rerun with the real task catalog (one public task per H1–H10, no generic cue). H1/H3/H4/H5/H6/H7/H8/H9/H10 returned invalid JSON under the driver contract; H2 parsed but its trusted data-only execution was `REJECTED`. Input was 64–72 tokens and output was 904–2,048 tokens. These are genuine fixture-bound driver outcomes, but not final hypothesis verdicts: the current trusted harness still does not execute a model-generated patch against each card's hidden behavioral fixture, and native paired baseline is absent.
+
 ## H3–H5/H8–H10 direct-local pilot rerun
 
 After fenced-JSON normalization, H3 baseline/intervention and H4 baseline/intervention all parsed and passed their current scorer contracts (11.556–13.235 s). H5 baseline/challenger and H8 baseline/challenger parsed with complete telemetry. H9 baseline remained invalid JSON while challenger parsed. H10 baseline/challenger parsed. These are transport/schema pilot outcomes only: H5, H8, H9 and H10 have no independent behavioral patch execution in this run, so no hypothesis is promoted to supported.
