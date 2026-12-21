@@ -1,10 +1,19 @@
+import {buildBehavioralRequest,runBehavioral} from '../run-hypothesis-behavioral.mjs'
 import {randomUUID} from 'node:crypto'
 import {appendFileSync,mkdirSync} from 'node:fs'
 import {scoreH3} from '../oracles/H3.mjs'
 import {scoreH4} from '../oracles/H4.mjs'
-const MODEL='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
-export function buildRequest(h,arm){if(!['H3','H4'].includes(h)||typeof arm!=='string')throw new RangeError('invalid request');return {model:MODEL,messages:[{role:'user',content:`${h} research task. Arm ${arm}. Return JSON only with the requested evidence record.`}],temperature:0,max_tokens:1024,stream:false}}
+const cases={H3:'S12',H4:'S11-a'}
+export function buildRequest(h,arm,caseId=cases[h],options={}) {
+  if (!Object.hasOwn(cases,h)) throw new RangeError('unknown hypothesis')
+  return buildBehavioralRequest({...options,hypothesis:h,caseId,arm})
+}
 export function grade(h,record){if(h==='H3')return scoreH3(record);if(h==='H4')return scoreH4(record);throw new RangeError('unknown hypothesis')}
-export function sanitize(row){const keys=['runId','model','h','arm','status','outcome','inputTokens','outputTokens','ms','valid'];return Object.fromEntries(keys.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]))}
+export function sanitize(row){const keys=['runId','model','h','caseId','arm','inputHash','graderStatus','status','outcome','inputTokens','outputTokens','ms','valid'];return Object.fromEntries(keys.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]))}
 export function record(row,file='bench/out/local-h3-h4.jsonl'){mkdirSync('bench/out',{recursive:true});appendFileSync(file,JSON.stringify(sanitize({...row,runId:row.runId??randomUUID()}))+'\n')}
-export async function run({h,arm,endpoint='http://127.0.0.1:8080/v1'}={}){const body=buildRequest(h,arm);const t=performance.now();const r=await fetch(endpoint+'/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.timeout(120000),headers:{'content-type':'application/json','x-omniroute-no-memory':'true'},body:JSON.stringify(body)});if(!r.ok)throw new Error(`http-${r.status}`);const out=await r.json();if(out.model!==MODEL)throw new Error('model-mismatch');const u=out.usage??{};if(!Number.isSafeInteger(u.prompt_tokens)||!Number.isSafeInteger(u.completion_tokens))throw new Error('missing-usage');let data;try{data=JSON.parse(String(out.choices?.[0]?.message?.content??'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim())}catch{return {status:'measured',outcome:'invalid-json',h,arm,inputTokens:u.prompt_tokens,outputTokens:u.completion_tokens}}const scored=grade(h,data);const row={h,arm,model:MODEL,status:'measured',outcome:scored.pass?'exact':'incorrect',valid:scored.pass,inputTokens:u.prompt_tokens,outputTokens:u.completion_tokens,ms:Math.round(performance.now()-t)};record(row);return sanitize(row)}
+export async function run({h,arm,caseId=cases[h],...options}={}) {
+  if (!Object.hasOwn(cases,h)) throw new RangeError('unknown hypothesis')
+  const row=await runBehavioral({...options,hypothesis:h,caseId,arm})
+  record({...row,h})
+  return row
+}

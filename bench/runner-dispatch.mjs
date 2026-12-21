@@ -7,7 +7,10 @@ export function dispatchPlan(h){if(live[h])return {kind:'live',run:live[h]};retu
 export async function dispatchCell(cell) {
   const plan = dispatchPlan(cell.h)
   if (plan.kind === 'terminal') return {status:plan.status,h:cell.h,caseId:cell.caseId,arm:cell.arm,reason:plan.reason}
-  if (cell.h === 'H1') return plan.run(cell)
+  if (cell.h === 'H1') {
+    if (cell.caseId !== 'S2') throw new Error('invalid S2 case')
+    return plan.run(cell)
+  }
   const variant = /^S11-([abc])$/.exec(cell.caseId)?.[1]
   if (!variant || (cell.variant !== undefined && cell.variant !== variant)) throw new Error('invalid S11 case')
   return plan.run({variant,arm:cell.arm})

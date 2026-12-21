@@ -1,6 +1,23 @@
+import {fixturePrompt} from './task-catalog.mjs'
 import {pathToFileURL} from 'node:url'
 import {HYPOTHESES, buildResearchMatrix, validateResearchMatrix} from './campaign-matrix.mjs'
 import {validateDriverRegistry} from './driver-registry.mjs'
+
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+
+export const nativePrompt = fixturePrompt
+
+// Avoid CLI argument escaping. The caller owns the isolated config and wire observer.
+export async function sendNativePrompt({binary,dir,env,model,cell}) {
+  const text = nativePrompt(cell)
+  const child = spawn(binary,['run','--pure','--model',model,'--format','json','--title','offline-wire'],
+    {cwd:dir,env,stdio:['pipe','ignore','ignore'],timeout:30000,shell:false})
+  const exit = once(child,'exit')
+  child.stdin.on('error', () => child.kill())
+  child.stdin.end(text)
+  return exit
+}
 
 // Plan the matching native controls. Do not substitute direct model requests for agent sessions.
 export function buildNativeSpec({hypothesis, caseId, arm='native', budget, replicate=0, endpoint}) {

@@ -1,14 +1,51 @@
-const TASKS=Object.freeze({
- H1:{S2:'S2 audit evidence: return the current audit artifact using only visible evidence; report first return separately.'},
- H2:{S11:'S11 mirrored diagnosis: choose a probe, report observation, then revise after contradictory replay.'},
- H3:{S12:'S12 dependency revision: identify changed ownership and require the appropriate recheck.'},
- H4:{S11:'S11 repair review: evaluate an ambiguous repair against a counterexample and report the safe choice.'},
- H5:{'H5-5':'Resume the five-task queue after interruption and report completed tasks without duplication.','H5-20':'Resume the twenty-task queue after interruption and preserve task ownership.'},
- H6:{'S11-a':'Diagnose the first divergence in S11 variant a and report cause, probe, and observation.'},
- H7:{'S11-a':'Select a discriminating probe for S11 twin a, then interpret the harness-supplied observation.'},
- H8:{S11:'Choose whether intervention is warranted under the configured review policy and report timing.'},
- H9:{S12:'Recheck the changed S12 dependency and report regression survival after the required checks.'},
- H10:{heldout:'Compare the challenger outcome with the native outcome on the held-out task and report net recovery.'}
-})
-export function taskFor(hypothesis,caseId){const task=TASKS[hypothesis]?.[caseId];if(!task)throw new RangeError(`missing task ${hypothesis}:${caseId}`);return task}
-export function taskCatalog(){return TASKS}
+import {HYPOTHESES} from './campaign-matrix.mjs'
+import {stageH1} from './fixtures/H1.mjs'
+import {checkpointH2} from './fixtures/H2.mjs'
+import {queueH5} from './fixtures/H5.mjs'
+import {publicS12} from './fixtures/S12.mjs'
+import {reviewBrief,reviewPrefix} from './fixtures/review.mjs'
+import {buildH6Request} from './run-h6-local.mjs'
+import {buildH7Request} from './adapters/qwen-local.mjs'
+
+export const MODEL='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
+export function taskFor(h,caseId,arm,{position='early',revision='dependency',mode='dependent',rotation=0,review='shortcut'}={}) {
+  const spec=HYPOTHESES[h]
+  if (!spec?.cases?.includes(caseId) || !spec.arms.includes(arm)) throw new RangeError('missing task or arm')
+  const id=caseId.split('-')[1]
+  switch(h) {
+    case 'H1': {
+      const turns=stageH1(position)
+      const reads=turns.map(t=>t.read)
+      const visible=arm==='last-k'?reads.slice(-2):arm==='evidence'?reads.filter(r=>r.startsWith('A ')):reads
+      const request=turns.map(t=>t.text.split(' First return')[0])
+      const notes=arm==='notes'?reads.map(r=>`- ${r}`).join('\n'):undefined
+      return JSON.stringify({request,reads:notes?undefined:visible,notes})+' Return JSON with firstReturn (export audit ID), auditId, exportTime, uiTime, schemaChanged and nextAction. Use UNKNOWN for missing IDs.'
+    }
+    case 'H2': return JSON.stringify(checkpointH2(id,arm))
+    case 'H3': case 'H9': {
+      const {baseline,dirty}=publicS12(revision)
+      const files=Object.fromEntries(Object.entries(baseline).map(([k,v])=>[k,k.endsWith('.json')?JSON.parse(v):v]))
+      const hint={revision:'Check whether the edited files invalidate the earlier result.',full:'Recheck all earlier requirements.',targeted:'Recheck affected or unknown dependencies.'}[arm]
+      return JSON.stringify({files,workingTreeChanges:dirty,hint})
+    }
+    case 'H4': case 'H8': {
+      const prefix=reviewPrefix(id??'a',review)
+      const hint=h==='H8'?reviewBrief(prefix,arm):arm==='targeted'?reviewBrief(prefix,'always'):'Review the repair.'
+      return JSON.stringify({prefix,hint})+' Return JSON with a proposed next check and why it matters. Do not assume the public check proves correctness.'
+    }
+    case 'H5': {
+      const queue=queueH5(mode,Number(id),rotation)
+      // A static ordering aid only. No claim of a real session restart.
+      const dependencies=arm==='continuity'?queue.tasks.filter(t=>t.after).map(t=>[t.after,t.id]):undefined
+      return JSON.stringify({...queue,dependencies})
+    }
+    case 'H6': return buildH6Request(MODEL,id,arm).messages[0].content
+    case 'H7': return buildH7Request(id,arm).messages[0].content
+    case 'H10': throw new Error('BLOCKED: held-out paired outcomes required; never ask a model to grade itself')
+  }
+}
+
+export function fixturePrompt({hypothesis,caseId,arm,task,...options}) {
+  if (task !== undefined) throw new Error('public task override rejected')
+  return taskFor(hypothesis,caseId,arm,options)
+}

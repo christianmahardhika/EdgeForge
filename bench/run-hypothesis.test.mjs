@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildBehavioralRequest} from './run-hypothesis-behavioral.mjs'
 import {buildNativeSpec} from './run-hypothesis-native.mjs'
-test('behavioral runner pins local Qwen and task fields',()=>{const r=buildBehavioralRequest({hypothesis:'H6',caseId:'S11-a',arm:'raw',task:'diagnose'});assert.match(r.model,/qwen4/);assert.match(r.messages[0].content,/H6/)})
+test('reject generic overrides instead of silently losing public evidence',()=>{
+  assert.throws(()=>buildBehavioralRequest({hypothesis:'H6',caseId:'S11-a',arm:'raw',task:'diagnose'}),/override/)
+})
 import {prepareNativeMatrix} from './run-hypothesis-native.mjs'
 import {HYPOTHESES} from './campaign-matrix.mjs'
 
