@@ -20,6 +20,10 @@ Run `8a9d73db-f4ae-467a-baa4-fd5aa430af00` measured Qwen4 local arm M with visib
 
 Four paired attempts ran on S11 variants a/b with plain and structured arms. Variant a plain/structured returned invalid JSON (49 input; 523/639 output). Variant b plain returned incorrect JSON (49/678); structured returned invalid JSON (49/613). Latencies were 7,988–9,657 ms. All are measured failures with complete transport telemetry; no correct diagnosis or patch was observed. H2 remains INCONCLUSIVE for this pilot.
 
+## H3–H5/H8–H10 direct-local pilot rerun
+
+After fenced-JSON normalization, H3 baseline/intervention and H4 baseline/intervention all parsed and passed their current scorer contracts (11.556–13.235 s). H5 baseline/challenger and H8 baseline/challenger parsed with complete telemetry. H9 baseline remained invalid JSON while challenger parsed. H10 baseline/challenger parsed. These are transport/schema pilot outcomes only: H5, H8, H9 and H10 have no independent behavioral patch execution in this run, so no hypothesis is promoted to supported.
+
 ## H7 direct-local pilot — Qwen4
 
 The H7 adapter ran four one-call attempts on S11 variants a/b across neutral and distinguish-causes policies. All had complete telemetry but returned invalid JSON under the 512-token cap: `probeValid=false`, `interpretationCorrect=false`. Input was 47 tokens and output reached 512 on each; latency was 6,946–8,494 ms. These are measured failures, not missing attempts. H7 remains INCONCLUSIVE/BLOCKED for repair quality because no patch was executed and the model response format did not satisfy the structured contract. The earlier M01.1 raw run is not an H7 result.
