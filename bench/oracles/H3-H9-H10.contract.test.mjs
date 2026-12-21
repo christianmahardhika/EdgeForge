@@ -48,3 +48,18 @@ test('H6 and H7 expose separate decision stages and all-in token totals', async 
 test('H9 reports a failed queue when a prior task broke', () => {
   assert.equal(scoreH9({assigned: 3, surviving: 3, broken: 1}).pass, false)
 })
+
+test('H4 counts only finite non-negative review tokens', async () => {
+  const {scoreH4} = await import('./H4.mjs')
+  assert.equal(scoreH4({reviews:[{tokens:4},{tokens:-2},{tokens:Infinity},{tokens:'9'}]}).tokens, 4)
+})
+
+test('H8 rejects impossible intervention counts', async () => {
+  const {scoreH8} = await import('./H8.mjs')
+  assert.equal(scoreH8({opportunities:2, interventions:3}).pass, false)
+})
+
+test('H10 reports invalid negative counts as not passable data', async () => {
+  const {scoreH10} = await import('./H10.mjs')
+  assert.equal(scoreH10({rescues:-1, nativeFailures:1}).valid, false)
+})
