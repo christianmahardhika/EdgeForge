@@ -20,6 +20,10 @@ Run `8a9d73db-f4ae-467a-baa4-fd5aa430af00` measured Qwen4 local arm M with visib
 
 Four paired attempts ran on S11 variants a/b with plain and structured arms. Variant a plain/structured returned invalid JSON (49 input; 523/639 output). Variant b plain returned incorrect JSON (49/678); structured returned invalid JSON (49/613). Latencies were 7,988–9,657 ms. All are measured failures with complete transport telemetry; no correct diagnosis or patch was observed. H2 remains INCONCLUSIVE for this pilot.
 
+## Campaign behavioral-driver pilot — Qwen4 / Strata 8080
+
+A one-cell-per-hypothesis behavioral-driver smoke ran H1–H10 against the active local Strata endpoint using case `S2` for H1 and `S11` for the remaining cards, arm `baseline`, and a generic task cue. Results: H1/H3/H4/H5/H7/H8/H9/H10 returned invalid JSON; H2 and H6 parsed and the current trusted data-only harness produced `REJECTED`. Input was 59–61 tokens; output was 875–2048 tokens. These are campaign-driver integration results only, not hypothesis evidence: the generic task cue did not supply each card's real fixture, and the trusted harness received model fields as data rather than executing a real model-generated patch against a hidden behavioral grader. Native paired baseline remains unavailable.
+
 ## H3–H5/H8–H10 direct-local pilot rerun
 
 After fenced-JSON normalization, H3 baseline/intervention and H4 baseline/intervention all parsed and passed their current scorer contracts (11.556–13.235 s). H5 baseline/challenger and H8 baseline/challenger parsed with complete telemetry. H9 baseline remained invalid JSON while challenger parsed. H10 baseline/challenger parsed. These are transport/schema pilot outcomes only: H5, H8, H9 and H10 have no independent behavioral patch execution in this run, so no hypothesis is promoted to supported.
