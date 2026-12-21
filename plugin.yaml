@@ -1,0 +1,8 @@
+name: edgeforge
+version: "0.1.0"
+description: Hermes adapter for EdgeForge origin/main CMP runtime.
+author: Christian Mahardhika
+provides_tools:
+  - edgeforge_start
+  - edgeforge_status
+  - edgeforge_archive
