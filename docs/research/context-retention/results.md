@@ -12,6 +12,16 @@
 
 All three attempts, including M, used 2,935 tokens and 12,400 ms. E used 338 fewer tokens than raw but took 2,791 ms longer. Relative to M, E added 19 input tokens to supply the missing ID, with 138 more output tokens. M returned UNKNOWN as instructed for missing strings, not a fabricated ID. This is an evidence-availability contrast, not equal-facts inference. Next control: case 2 M, where the ID remains visible in the retained tail. No uncertainty estimate from one case or claim of verified checkpoint identity, native recovery or durable repair.
 
+## Direct-local follow-up — case 2 masking
+
+Run `8a9d73db-f4ae-467a-baa4-fd5aa430af00` measured Qwen4 local arm M with visible evidence: exact pass, 591 input, 78 output, 669 total tokens, 2,559 ms, one call. Compared with case 0 M, retaining the late audit ID changed abstention to exact completion. This supports an evidence-visibility mechanism for these two cases, not a general H1 result. A matched case-2 raw/E comparison remains needed; all three case-0 attempts and this case-2 attempt remain in `bench/out/local-m011.jsonl`.
+
+## Direct-local paired control — case 2 raw vs M
+
+Run `2245a2db-32a3-453e-bcd2-b1097aef8600` is the matched raw control for case 2 M: raw exact, visible, 1 call, 1175 input, 75 output, 1250 total, 2364 ms. Case 2 M was exact with 591 input, 78 output, 669 total, 2559 ms. At this two-arm pair, M reduced total tokens 46.5% and increased latency 8.2%, with no correctness loss. This is one synthetic pair and does not establish H1 or native behavior.
+
+Run `e9d6bfdd-d34d-4475-8446-9c6212c30057` completes case 2 E: visible, exact, one call, 611 input, 128 output, 739 total, 2999 ms. The case-2 three-arm block is now raw 1250 tokens/2364 ms, M 669/2559 ms, E 739/2999 ms; all exact. M is lowest spend in this block. This remains a two-case direct-local exploration, not a powered hypothesis result.
+
 [Methods and replay](README.md) · [Next experiments](plan.md)
 
 ## M01 — can a short observation window replace navigation?
