@@ -63,3 +63,19 @@ test('H10 reports invalid negative counts as not passable data', async () => {
   const {scoreH10} = await import('./H10.mjs')
   assert.equal(scoreH10({rescues:-1, nativeFailures:1}).valid, false)
 })
+import {scoreH4} from './H4.mjs'
+import {scoreH8} from './H8.mjs'
+
+test('absence of observations is not positive evidence', () => {
+  for (const score of [scoreH3,scoreH4,scoreH8,scoreH9]) assert.equal(score({}).pass,false,score.name)
+  assert.equal(scoreH3({checks:[{}]}).pass,false)
+  assert.equal(scoreH4({reviews:[{}],patches:[{}]}).pass,false)
+  assert.equal(scoreH9({assigned:3,surviving:2,broken:0}).pass,false)
+})
+
+test('complete observations still admit positive controls', () => {
+  assert.ok(scoreH3({checks:[{changed:true,rechecked:true,pass:true}]}).pass)
+  assert.ok(scoreH4({reviews:[{tokens:1,triggered:true}],patches:[{correctBefore:false,correctAfter:true}]}).pass)
+  assert.ok(scoreH8({opportunities:1,interventions:0,times:[4]}).pass)
+  assert.ok(scoreH9({assigned:2,surviving:2,broken:0}).pass)
+})

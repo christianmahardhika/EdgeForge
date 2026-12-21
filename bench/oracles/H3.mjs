@@ -8,6 +8,7 @@ export function scoreH3({checks = [], required = []} = {}) {
     if (!changed && row?.rechecked === true) unnecessary++
     if (row?.regression === true || row?.finalPass === false || (changed && row?.pass === false)) regressions++
   }
-  return {checks: rows.length, required: Array.isArray(required) ? required.length : 0, stale, unnecessary, regressions, pass: stale === 0 && regressions === 0}
+  return {checks: rows.length, required: Array.isArray(required) ? required.length : 0, stale, unnecessary, regressions, pass: rows.length > 0 && Array.isArray(required) && rows.length >= required.length &&
+    rows.every(row => row?.pass === true && typeof row.rechecked === 'boolean') && stale === 0 && regressions === 0}
 }
 export function compareH3(a, b) { return {staleDelta: a.stale - b.stale, unnecessaryDelta: a.unnecessary - b.unnecessary, regressionDelta: a.regressions - b.regressions} }

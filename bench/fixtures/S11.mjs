@@ -49,6 +49,10 @@ function interpretation(trace, probe) {
   return {symptom:scenario.symptom, probe, observed}
 }
 
+export function observeProbe(id, probe) {
+  return interpretation(traceFor(id), probe)
+}
+
 export function stageS11(id, arm = 'raw', probe) {
   const trace = traceFor(id)
   let input

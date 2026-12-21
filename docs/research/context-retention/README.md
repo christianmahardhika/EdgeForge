@@ -8,6 +8,8 @@ Keep the smallest piece of evidence needed to resume a task, not necessarily the
 
 ## Next: small-model reasoning and solution quality
 
+[Offline controls and reproduction](offline-results.md) · [Native baseline status](native-baseline.md)
+
 [Continuous campaign and completion gates](campaign.md) · [H1–H10 task breakdown](hypotheses.md) · [Research-to-design protocol](protocol.md) · [Literature review and BibTeX](evidence.md)
 
 These are proposed comparisons, not new benchmark results. Start with native behavior and test only the remaining gaps.

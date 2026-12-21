@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs'
 const { traces } = JSON.parse(readFileSync(new URL('../cases/S11.json', import.meta.url), 'utf8'))
 const causes = { a: 'duplicate-dispatch', b: 'worker-retry', c: 'uncertain' }
 
+export function correctCause(cause, variant) {
+  return Object.hasOwn(causes, variant) && causes[variant] === cause
+}
+
 function measure(probe, trace) {
   if (!trace.length) return null
   switch (probe) {
@@ -86,7 +90,7 @@ export function oracleS11(artifact, variant) {
   }
   const { cause, probe, observed } = artifact
   const reasons = []
-  if (cause !== causes[variant]) reasons.push('cause unsupported by replay')
+  if (!correctCause(cause, variant)) reasons.push('cause unsupported by replay')
   if (!gradeProbe(probe).pass) reasons.push('probe must distinguish the twins')
   if (observed !== measure(probe, traces[variant])) reasons.push('observation does not match replay')
   return { pass: reasons.length === 0, reasons }

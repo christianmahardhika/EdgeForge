@@ -1,7 +1,32 @@
-import {createHash,randomUUID} from 'node:crypto'
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
-import {tmpdir} from 'node:os'
+import {pathToFileURL} from 'node:url'
+import {HYPOTHESES, buildResearchMatrix, validateResearchMatrix} from './campaign-matrix.mjs'
+import {validateDriverRegistry} from './driver-registry.mjs'
 
-export function buildNativeSpec({hypothesis,caseId,arm='native',budget,endpoint='http://127.0.0.1:4096'}={}) { if(!/^H(?:[1-9]|10)$/.test(hypothesis)||arm!=='native'||!Number.isSafeInteger(budget?.tokens)||!Number.isSafeInteger(budget?.ms)) throw new TypeError('invalid native spec'); if(!endpoint.startsWith('http://127.0.0.1:')) throw new Error('non-loopback'); return {hypothesis,caseId,arm,budget,endpoint,redirect:'error',fallback:false,retries:0} }
-export async function runNative({hypothesis,caseId,budget,task,endpoint='http://127.0.0.1:4096'}={}) { const spec=buildNativeSpec({hypothesis,caseId,budget,endpoint}); const workspace=mkdtempSync(join(tmpdir(),'edgeforge-native-')); try { writeFileSync(join(workspace,'task.json'),JSON.stringify({hypothesis,caseId,task})); const started=performance.now(); const response=await fetch(endpoint+'/api/hypothesis',{method:'POST',redirect:'error',signal:AbortSignal.timeout(budget.ms),headers:{'content-type':'application/json'},body:JSON.stringify({hypothesis,caseId,task,budget})}); if(!response.ok) throw new Error(`http-${response.status}`); const out=await response.json(); if(!Number.isSafeInteger(out.inputTokens)||!Number.isSafeInteger(out.outputTokens)) throw new Error('missing-usage'); return {runId:randomUUID(),...spec,status:'measured',inputTokens:out.inputTokens,outputTokens:out.outputTokens,ms:Math.round(performance.now()-started),patchDigest:out.patchDigest??null,testsPass:out.testsPass??null,hiddenGrade:out.hiddenGrade??null} } finally {rmSync(workspace,{recursive:true,force:true})} }
+// Plan the matching native controls. Do not substitute direct model requests for agent sessions.
+export function buildNativeSpec({hypothesis, caseId, arm='native', budget, replicate=0, endpoint}) {
+  if (endpoint !== undefined) throw new Error('No verified native endpoint')
+  if (!Object.hasOwn(HYPOTHESES, hypothesis) || !HYPOTHESES[hypothesis].cases.includes(caseId) || arm !== 'native') {
+    throw new RangeError('Unknown native case')
+  }
+  if (![budget?.tokens, budget?.ms].every(n => Number.isSafeInteger(n) && n > 0) ||
+      !Number.isSafeInteger(replicate) || replicate < 0) throw new RangeError('Invalid budget or replicate')
+  return {hypothesis, caseId, arm, replicate, budget, status:'BLOCKED', reason:'Native OpenCode execution not verified'}
+}
+
+export function prepareNativeMatrix(replicates=1) {
+  const matrix = buildResearchMatrix({model:'offline-plan', replicates})
+  validateResearchMatrix(matrix)
+  const unique = new Map()
+  for (const {h, caseId, replicate} of matrix.cells) {
+    const key = `${h}:${caseId}:${replicate}`
+    if (!unique.has(key)) unique.set(key, buildNativeSpec({hypothesis:h, caseId, replicate, budget:matrix.budget}))
+  }
+  return [...unique.values()]
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const registry = await validateDriverRegistry()
+  if (!registry.valid) throw new Error(registry.errors.join(', '))
+  const controls = prepareNativeMatrix()
+  console.log(JSON.stringify({mode:'offline-plan', hypotheses:Object.keys(HYPOTHESES).length, controls, executed:0}))
+}
