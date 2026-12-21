@@ -3,4 +3,5 @@ node_modules/
 *.tgz
 bench/out/runs.jsonl
 bench/out/local-m011.jsonl
+bench/out/local-h6.jsonl
 coverage/

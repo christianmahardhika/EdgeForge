@@ -18,6 +18,10 @@ Run `8a9d73db-f4ae-467a-baa4-fd5aa430af00` measured Qwen4 local arm M with visib
 
 ## Direct-local paired control — case 2 raw vs M
 
+## H6 local development smoke — Qwen4
+
+Four direct-local diagnostic requests ran on S11 variants a/b with raw/divergence arms. All returned one measured response with complete usage; the current adapter records transport success, not diagnosis correctness, because model JSON is intentionally not persisted and no patch is executed. Raw used 75 input/512 output tokens; divergence used 62/512. Latencies were 6,947–7,283 ms. This opens the transport gate but H6 remains INCONCLUSIVE: no independent interpretation/patch score or matched repair trial.
+
 Run `2245a2db-32a3-453e-bcd2-b1097aef8600` is the matched raw control for case 2 M: raw exact, visible, 1 call, 1175 input, 75 output, 1250 total, 2364 ms. Case 2 M was exact with 591 input, 78 output, 669 total, 2559 ms. At this two-arm pair, M reduced total tokens 46.5% and increased latency 8.2%, with no correctness loss. This is one synthetic pair and does not establish H1 or native behavior.
 
 Run `e9d6bfdd-d34d-4475-8446-9c6212c30057` completes case 2 E: visible, exact, one call, 611 input, 128 output, 739 total, 2999 ms. The case-2 three-arm block is now raw 1250 tokens/2364 ms, M 669/2559 ms, E 739/2999 ms; all exact. M is lowest spend in this block. This remains a two-case direct-local exploration, not a powered hypothesis result.
