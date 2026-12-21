@@ -1,0 +1,4 @@
+import {validateDriverRegistry} from './driver-registry.mjs'
+import {buildResearchMatrix,validateResearchMatrix} from './campaign-matrix.mjs'
+import {buildManifest,launchGate} from './run-campaign.mjs'
+export async function auditLaunch({model='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'}={}) {const registry=await validateDriverRegistry();const matrix=buildResearchMatrix({model});validateResearchMatrix(matrix);const manifest=buildManifest({cells:matrix.cells,model,budget:matrix.budget??{tokens:2048,ms:120000}});let gate=false;try{gate=launchGate({manifest,approvedDigest:manifest.digest})}catch(error){return {ready:false,registry,matrixCells:matrix.cells.length,manifestDigest:manifest.digest,reason:error.message}}return {ready:registry.valid&&gate,registry,matrixCells:matrix.cells.length,manifestDigest:manifest.digest,reason:registry.valid?'runner integrity only; live approval and cell drivers still required':'invalid registry'}}
