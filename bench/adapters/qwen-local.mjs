@@ -3,7 +3,7 @@ import {appendFileSync, mkdirSync} from 'node:fs'
 import {observeProbe, selectProbe} from '../fixtures/S11.mjs'
 import {gradeInterpretation, gradeProbe} from '../oracles/S11.mjs'
 
-const MODEL='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
+const MODEL='openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
 function body(content) {
   return {model:MODEL,messages:[{role:'user',content}],temperature:0,max_tokens:512,stream:false}
 }

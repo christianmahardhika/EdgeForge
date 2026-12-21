@@ -5,11 +5,12 @@ import {diagnosticArms, singleChargeReference} from './fixtures/S11.mjs'
 import {correctCause} from './oracles/S11.mjs'
 import {readFileSync} from 'node:fs'
 
-const pinned='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
+const pinned='openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
 export const H6_ARMS=Object.freeze(['raw','divergence'])
 const publicTrace=JSON.parse(readFileSync(new URL('./cases/S11.json',import.meta.url),'utf8'))
 export function buildH6Request(model,variant,arm){
-  if (model !== pinned || !H6_ARMS.includes(arm)) throw new RangeError('invalid H6 request')
+  const legacy='qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated'
+  if (![pinned,legacy].includes(model) || !H6_ARMS.includes(arm)) throw new RangeError('invalid H6 request')
   const visible = diagnosticArms(variant)[arm]
   const label = arm === 'raw' ? 'Replay' : 'First deviation from the reference'
   const content = `${publicTrace.symptom} Reference: ${JSON.stringify(singleChargeReference)}. ${label}: ${JSON.stringify(visible)}. Return JSON with only cause as a lowercase hyphenated label or uncertain.`

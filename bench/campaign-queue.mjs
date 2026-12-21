@@ -2,7 +2,7 @@ import {buildResearchMatrix} from './campaign-matrix.mjs'
 import {driverDefinitions} from './driver-registry.mjs'
 
 export function buildQueue(options={}) {
-  const matrix=buildResearchMatrix({model:'qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated',replicates:1,budget:{tokens:2048,ms:120000},...options})
+  const matrix=buildResearchMatrix({model:'openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',replicates:1,budget:{tokens:2048,ms:120000},...options})
   return matrix.cells.map((cell,index)=>({queueId:`Q${String(index+1).padStart(2,'0')}`,...cell,driver:driverDefinitions()[cell.h]?.module??null,status:'pending',attempts:0}))
 }
 export function nextReady(queue) { return queue.find(item=>item.status==='pending')??null }
