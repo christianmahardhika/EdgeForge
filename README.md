@@ -4,6 +4,12 @@
 
 Local Markdown working notes for coding agents. **v0.2.0** provides a tested CLI and native OpenCode V2 plugin integration with automatic session-aware context, bounded note loading, and compaction checkpoints. It has zero runtime dependencies and requires Node.js 22+.
 
+## Research: what should an agent remember?
+
+In four synthetic tasks, repeating the goal after trimming history produced 2/4 correct tool calls. Restoring the missing audit ID instead brought that back to 4/4. A brief with the goal, evidence, and next action also matched full history on all four calls while using **36.1% fewer total tokens**. Researchers supplied the evidence; the pilot did not establish that EdgeForge outperforms native OpenCode resume.
+
+[Final exploratory report: H1–H10, tests, and limitations](docs/research/context-retention/final-report.md) · [Luna benchmark data (CSV)](docs/research/context-retention/luna-v3-audit.csv)
+
 ## Features
 
 - Project-local storage under `.opencode/cmp/`.
