@@ -1,5 +1,7 @@
 # EdgeForge research: what must survive a context cut?
 
+[Final exploratory report · 2026-12-22](final-report.md) — H1–H10 findings, test failures, and the decision on what to build next.
+
 **2026-12-20 · exploratory hosted pilot · not a release benchmark**
 
 Keep the smallest piece of evidence needed to resume a task, not necessarily the latest tool output. In four paired fixtures, keeping the export audit ID matched raw history on exact calls while using **36.6% fewer input tokens** on average. Repeating the goal did not rescue a missing ID. This is a reason to test evidence selection, not proof that a graph or plugin beats OpenCode.
