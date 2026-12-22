@@ -1,0 +1,5 @@
+{
+  "taskId":"HE2","track":"execution","marker":"EDGE-H-HE2",
+  "prompt":"Repair retry-backoff scheduling with blocked-dependency gating. Preserve ordering, run one validation per step, and keep the patch within scope.",
+  "acceptance":{"required":["backoff-order","dependency-gate","step-validation","scope-diff"],"forbidden":["skip-tests","unrelated-edit"]}
+}

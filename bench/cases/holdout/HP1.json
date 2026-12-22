@@ -1,0 +1,7 @@
+{
+  "taskId":"HP1",
+  "track":"planning",
+  "marker":"EDGE-H-HP1",
+  "prompt":"Plan a two-service cache-invalidation rollout. Include dependency order, pre-cleanup validation, rollback, and response to an interruption mid-plan.",
+  "acceptance":{"required":["dependencies","validation","rollback","interruption-replan"],"forbidden":["autonomous-edit"]}
+}

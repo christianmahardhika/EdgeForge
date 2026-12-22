@@ -3,22 +3,23 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {buildResearchMatrix, validateResearchMatrix} from './campaign-matrix.mjs'
 import {buildManifest, reconcile, checkpoint} from './run-campaign.mjs'
 import {runBehavioral} from './run-hypothesis-behavioral.mjs'
-import {MODEL} from './task-catalog.mjs'
+import {CODEX_ENDPOINT,CODEX_MODEL} from './adapters/omniroute-codex.mjs'
 
-export const DEFAULT_ENDPOINT = 'http://127.0.0.1:8080/v1'
+export const DEFAULT_ENDPOINT = 'http://127.0.0.1:20129/v1'
 export const DEFAULT_STATE = 'bench/out/strata-campaign.json'
 
-export function prepare({model=MODEL, replicates=1, budget={tokens:2048, ms:120000}}={}) {
+export function prepare({model=CODEX_MODEL, replicates=1, budget={tokens:2048, ms:120000}}={}) {
   const matrix = buildResearchMatrix({model, replicates, budget})
   validateResearchMatrix(matrix)
   return buildManifest({cells:matrix.cells, model, budget, suiteVersion:matrix.version})
 }
 
-export async function preflight({endpoint=DEFAULT_ENDPOINT, model=MODEL}={}) {
+export async function preflight({endpoint=DEFAULT_ENDPOINT, model=CODEX_MODEL}={}) {
   const url = new URL(endpoint)
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port || url.username || url.password) throw new Error('Strata endpoint must be loopback HTTP')
-  const response = await fetch(`${endpoint}/models`, {signal:AbortSignal.timeout(5000)})
-  if (!response.ok) throw new Error(`Strata preflight HTTP ${response.status}`)
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port || url.username || url.password) throw new Error('OmniRoute endpoint must be loopback HTTP')
+  const headers = process.env.OMNIROUTE_API_KEY ? {authorization:`Bearer ${process.env.OMNIROUTE_API_KEY}`} : {}
+  const response = await fetch(`${endpoint}/models`, {headers, signal:AbortSignal.timeout(5000)})
+  if (!response.ok) throw new Error(`OmniRoute preflight HTTP ${response.status}`)
   const body = await response.json()
   const models = Array.isArray(body.data) ? body.data.map(x => x.id) : []
   if (!models.includes(model)) throw new Error(`pinned model unavailable: ${model}`)

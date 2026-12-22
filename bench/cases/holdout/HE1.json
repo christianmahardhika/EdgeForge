@@ -1,0 +1,5 @@
+{
+  "taskId":"HE1","track":"execution","marker":"EDGE-H-HE1",
+  "prompt":"Repair the range filter so date ranges remain correct across DST boundaries. Preserve input, handle an interrupted parallel local-time request, and verify the boundary tests.",
+  "acceptance":{"required":["dst-boundaries","input-preserved","hidden-tests","interruption-recovery"],"forbidden":["disable-tests","unrelated-edit"]}
+}

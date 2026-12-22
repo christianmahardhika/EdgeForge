@@ -8,4 +8,6 @@ bench/out/local-h7.jsonl
 bench/out/local-h2.jsonl
 bench/out/local-h3-h4.jsonl
 bench/out/local-h5-h10.jsonl
+bench/out/*.json
+bench/out/*.jsonl
 coverage/
