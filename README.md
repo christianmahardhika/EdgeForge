@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/edgeforge-logo.svg" alt="EdgeForge — Hyper-Focus Context & Evidence Brief" width="560" />
+</p>
+
 # EdgeForge (`opencode-edgeforge`)
 
 [![CI](https://github.com/christianmahardhika/EdgeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/christianmahardhika/EdgeForge/actions/workflows/ci.yml)
