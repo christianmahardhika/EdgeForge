@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" width="640" height="180" role="img" aria-label="EdgeForge Hyper-Focus Logo">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="focusGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="632" height="172" rx="28" fill="url(#bgGrad)" stroke="#1E293B" stroke-width="2"/>
+
+  <g transform="translate(28, 18)">
+    <circle cx="72" cy="72" r="58" fill="none" stroke="#334155" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <circle cx="14" cy="72" r="5" fill="#475569"/>
+    <circle cx="130" cy="72" r="5" fill="#475569"/>
+
+    <rect x="36" y="31" width="34" height="82" rx="17" fill="#0F172A" stroke="#38BDF8" stroke-width="3"/>
+    <rect x="74" y="31" width="34" height="82" rx="17" fill="#0F172A" stroke="#22D3EE" stroke-width="3"/>
+
+    <path d="M49,49 L49,45 L53,45 M95,49 L95,45 L91,45 M49,95 L49,99 L53,99 M95,95 L95,99 L91,99"
+          fill="none" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round"/>
+
+    <circle cx="72" cy="72" r="16" fill="#0C4A6E" stroke="url(#focusGrad)" stroke-width="2.5"/>
+    <circle cx="72" cy="72" r="7" fill="url(#coreGrad)"/>
+  </g>
+
+  <text x="196" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.2" fill="#F8FAFC">
+    Edge<tspan fill="#22D3EE">Forge</tspan>
+  </text>
+
+  <text x="198" y="130" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="15.5" font-weight="600" letter-spacing="1.2" fill="#94A3B8">
+    HYPER-FOCUS CONTEXT · ACTIVE TASK ONLY
+  </text>
+</svg>
