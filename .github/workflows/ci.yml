@@ -29,7 +29,13 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
       - name: Run tests
-        run: npm test
+        run: |
+          if [ -n "${EDGEFORGE_TOKENIZER_DIR:-}" ]; then
+            npm test
+          else
+            echo "Skipping bench/tokenizer.test.mjs (local Strata artifact unavailable in CI)"
+            git ls-files -z -- '*.test.mjs' | tr '\0' '\n' | grep -v '^bench/tokenizer.test.mjs$' | xargs -d '\n' node --test
+          fi
       - name: Check whitespace
         run: git diff --check
       - name: Check package contents
@@ -48,7 +54,7 @@ jobs:
       - name: npm audit
         run: npm audit --audit-level=high
       - name: OSV scan
-        uses: google/osv-scanner-action@v2
+        uses: google/osv-scanner-action@v2.8.1
         with:
           scan-args: |-
             -r
