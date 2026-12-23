@@ -8,8 +8,13 @@
 // stops with a reason (design R5).
 //
 // Return shape:
-//   {request: projectedRequest, bypass: null}        on success
+//   {request: projectedRequest, bypass: null, budget: budgetResult} on success
 //   {request: <same input reference>, bypass: reason} when selective mode stops
+//
+// budgetResult is null without binding.budget (default off), otherwise an
+// exact-mode measurement or a diagnostic-mode claim (cards F11-F15, design
+// step 5). Reserved fields — output reserve, host envelope, current request,
+// safety margin — are subtracted from the context exactly once each.
 
 // Known path states (data contract): exactly one path is "full" (active);
 // "preserved" paths keep a waypoint reference; "archived" paths keep their
@@ -21,6 +26,15 @@ const STATES = new Set(['full', 'preserved', 'archived', 'evicted'])
 const ROLES = new Set(['system', 'developer', 'user', 'assistant', 'tool', 'summary'])
 
 const isPlainObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+// Hook-time tool continuation shape (LN-023, D re-grade lane): a tool message
+// WITHOUT tool_call_id. Observed live: the host sends tool messages at
+// context-hook time carrying exactly ["role","content"] — no id, no
+// tool_call_id — and restores the tool envelope after the context hook (the
+// wire body carries tool_call_id). Such messages are never dropped and never
+// paired by inference; they pass through unchanged under the fate of the
+// assistant exchange they continue (see the tail selection below).
+const isUnpairedTool = message => message.role === 'tool' && !message.tool_call_id
 
 // Escape a path id for use inside a RegExp (ids are opaque local keys).
 const escapeRe = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -65,6 +79,19 @@ export function projectRequest(request, binding) {
       if (typeof value !== 'string' && !isPlainObject(value)) return {request, bypass: `bad-waypoint:${key}`}
     }
   }
+  // Residual budget option (design step 5, cards F11-F15). Opt-in; every
+  // reserved field is an integer so the residual arithmetic is exact. A
+  // malformed budget has no stable meaning: stop selective mode.
+  if (binding.budget !== undefined) {
+    const budget = binding.budget
+    if (!isPlainObject(budget)
+        || !Number.isInteger(budget.context) || budget.context <= 0
+        || !Number.isInteger(budget.output) || budget.output < 0
+        || !Number.isInteger(budget.margin) || budget.margin < 0
+        || (budget.tokenize !== undefined && typeof budget.tokenize !== 'function')) {
+      return {request, bypass: 'bad-budget'}
+    }
+  }
 
   // Envelope validation (unit card D07, design R5): unknown provider shapes
   // are never guessed or silently dropped. Known message fields:
@@ -74,8 +101,10 @@ export function projectRequest(request, binding) {
   // tool_calls: array of {id: string, type?: string, function: {name?, arguments?}}.
   // metadata: object whose fields are a subset of
   //   {kind: 'summary' (known kind allowlist), path?: string, scope?: string}.
-  // A tool message must carry a tool_call_id; a summary must carry string
-  // content. Any other field, role or shape bypasses with its index.
+  // A tool message carries a tool_call_id, or is a hook-time continuation
+  // message without one (LN-023 pass-through, see below); a summary must
+  // carry string content. Any other field, role or shape bypasses with its
+  // index.
   const MESSAGE_FIELDS = new Set(['role', 'content', 'id', 'name', 'tool_calls', 'tool_call_id', 'metadata', 'refusal'])
   const TOOL_CALL_FIELDS = new Set(['id', 'type', 'function'])
   const FUNCTION_FIELDS = new Set(['name', 'arguments'])
@@ -103,7 +132,10 @@ export function projectRequest(request, binding) {
     if ('tool_call_id' in message && typeof message.tool_call_id !== 'string') {
       return {request, bypass: `unknown-envelope:${index}`}
     }
-    if (message.role === 'tool' && !message.tool_call_id) return {request, bypass: `unknown-envelope:${index}`}
+    // A tool message WITHOUT tool_call_id is the hook-time continuation shape
+    // (LN-023): accepted as pass-through here; its fate is decided positionally
+    // in the tail selection below (isUnpairedTool). All other envelope checks
+    // are unchanged.
     if ('tool_calls' in message) {
       if (!Array.isArray(message.tool_calls)) return {request, bypass: `unknown-envelope:${index}`}
       for (const call of message.tool_calls) {
@@ -136,15 +168,20 @@ export function projectRequest(request, binding) {
     if (isSummary && typeof message.content !== 'string') return {request, bypass: `unknown-envelope:${index}`}
   }
 
-  // The current request is the last message and must be a user turn; it is
-  // never dropped.
+  // The current request is the last message: a user turn, or a hook-time tool
+  // continuation message (LN-023 — the host may send a tool result as the last
+  // message). Either way it is never dropped.
   const current = request.messages[request.messages.length - 1]
-  if (!isPlainObject(current) || current.role !== 'user') return {request, bypass: 'bad-current'}
+  if (!isPlainObject(current)) return {request, bypass: 'bad-current'}
+  if (current.role !== 'user' && !isUnpairedTool(current)) return {request, bypass: 'bad-current'}
 
   // Every non-system message must carry a mapped id. System messages are
-  // host envelope: preserved verbatim, exempt from id mapping.
+  // host envelope: preserved verbatim, exempt from id mapping. Hook-time tool
+  // continuation messages carry no id (LN-023): exempt here; their fate is
+  // decided positionally in the tail selection below, never silently dropped.
   for (const message of request.messages) {
     if (message.role === 'system') continue
+    if (message.role === 'tool' && !message.id) continue
     if (!owner.has(message.id)) return {request, bypass: `unmapped-id:${message.id}`}
   }
 
@@ -163,6 +200,10 @@ export function projectRequest(request, binding) {
         if (calls.has(call.id)) return {request, bypass: `duplicate-call:${call.id}`}
         calls.set(call.id, message)
       }
+    } else if (message.role === 'tool' && isUnpairedTool(message)) {
+      // Hook-time continuation (LN-023): never paired by inference; the fate
+      // of the assistant it continues decides its fate (tail selection below).
+      continue
     } else if (message.role === 'tool') {
       if (typeof message.tool_call_id !== 'string' || !message.tool_call_id) return {request, bypass: 'bad-message'}
       if (results.has(message.tool_call_id)) return {request, bypass: `duplicate-result:${message.tool_call_id}`}
@@ -210,12 +251,25 @@ export function projectRequest(request, binding) {
   }
 
   // Chronological active tail: only messages bound to the active path, in
-  // original order, never duplicated with the current request.
+  // original order, never duplicated with the current request. Hook-time tool
+  // continuation messages (no id, LN-023) inherit the fate of the assistant
+  // they continue, decided positionally: kept when that assistant is on the
+  // active path, dropped with it otherwise. Without a preceding assistant the
+  // fate is undecidable: bypass, never dropped silently.
   const system = []
   const tail = []
-  for (const message of request.messages) {
-    if (message.role === 'system') system.push(message)
-    else if (message !== current && owner.get(message.id) === binding.active) tail.push(message)
+  let lastAssistant = null
+  for (let index = 0; index < request.messages.length; index++) {
+    const message = request.messages[index]
+    if (message.role === 'system') { system.push(message); continue }
+    if (message.role === 'assistant') lastAssistant = message
+    if (message === current) continue
+    if (message.role === 'tool' && !message.id) {
+      if (!lastAssistant) return {request, bypass: `unpaired-tool:${index}`}
+      if (owner.get(lastAssistant.id) === binding.active) tail.push(message)
+      continue
+    }
+    if (owner.get(message.id) === binding.active) tail.push(message)
   }
 
   // Compact map: deterministic, title-only lines. Evicted paths are absent
@@ -235,16 +289,185 @@ export function projectRequest(request, binding) {
       const waypoint = binding.waypoints[path.id]
       if (waypoint === undefined) continue
       const body = typeof waypoint === 'string' ? waypoint : JSON.stringify(waypoint)
-      waypointNotes.push({role: 'system', content: `[CMP waypoint ${path.id}]\n${body}`})
+      // Array content (D-lane run-2): the host transforms every message
+      // content with .map, so injected parts must match the host's own
+      // message shape. String content failed every projected turn with
+      // "s.content.map is not a function".
+      waypointNotes.push({role: 'system', content: [{type: 'text', text: `[CMP waypoint ${path.id}]\n${body}`}]})
     }
   }
 
+  const mapNote = {role: 'system', content: [{type: 'text', text: `[CMP map]\n${mapLines.join('\n')}`}] }
   const messages = [
     ...system,
-    {role: 'system', content: `[CMP map]\n${mapLines.join('\n')}`},
+    mapNote,
     ...waypointNotes,
     ...tail,
     current
   ]
-  return {request: {...request, messages}, bypass: null}
+
+  // ---- Residual budget (design step 5, cards F11-F15) -------------------
+  // Opt-in via binding.budget; default off leaves the projection untouched
+  // and reports a null budget. The residual subtracts each reserved field
+  // exactly once: available = context - output - envelope - current - margin.
+  // Mandatory content (map and waypoint notes) is pinned, never trimmed:
+  // overflow surfaces as a reason (R5). Optional tail exchanges drop oldest
+  // first, whole groups only, after repeated fact ids collapse. Without a
+  // usable tokenizer the budget is diagnostic: no token claim is made.
+  if (binding.budget === undefined) {
+    return {request: {...request, messages}, bypass: null, budget: null}
+  }
+  const {context, output, margin, tokenize} = binding.budget
+  if (typeof tokenize !== 'function') {
+    return {
+      request: {...request, messages}, bypass: null,
+      budget: {mode: 'diagnostic', reason: 'no-tokenizer', context, output, margin}
+    }
+  }
+  // Measure every wire string exactly once. A tokenizer that throws or
+  // returns a non-negative finite number is not trusted: diagnostics only.
+  const measure = (value) => {
+    let count
+    try {
+      count = tokenize(typeof value === 'string' ? value : JSON.stringify(value))
+    } catch {
+      return null
+    }
+    return Number.isFinite(count) && count >= 0 ? count : null
+  }
+  const diagnostics = (reason) => ({
+    request: {...request, messages}, bypass: null,
+    budget: {mode: 'diagnostic', reason, context, output, margin}
+  })
+  let envelope = 0
+  const envelopeParts = []
+  for (const field of ['system', 'instructions', 'tools']) {
+    if (request[field] !== undefined) envelopeParts.push(request[field])
+  }
+  for (const message of system) envelopeParts.push(message)
+  for (const part of envelopeParts) {
+    const cost = measure(part)
+    if (cost === null) return diagnostics('bad-tokenizer')
+    envelope += cost
+  }
+  const currentCost = measure(current)
+  if (currentCost === null) return diagnostics('bad-tokenizer')
+  const mapCost = measure(mapNote)
+  if (mapCost === null) return diagnostics('bad-tokenizer')
+  let waypointCost = 0
+  for (const note of waypointNotes) {
+    const cost = measure(note)
+    if (cost === null) return diagnostics('bad-tokenizer')
+    waypointCost += cost
+  }
+
+  // F11: the residual subtracts each reserved field exactly once.
+  const available = context - output - envelope - currentCost - margin
+  // Reserved-field overflow: surface a reason, never trim (design R5). The
+  // check walks the reserved fields in formula order; the first field whose
+  // addition breaks the context names the overflow.
+  let reserved = output
+  for (const [name, cost] of [['envelope', envelope], ['current', currentCost], ['margin', margin]]) {
+    reserved += cost
+    if (reserved > context) return {request, bypass: `budget-overflow:${name}`}
+  }
+  // F12: mandatory content is pinned and never trimmed. Overflow surfaces
+  // as a reason; the input is returned untouched.
+  if (mapCost > available) return {request, bypass: 'budget-overflow:map'}
+  if (mapCost + waypointCost > available) return {request, bypass: 'budget-overflow:waypoints'}
+
+  // F14: repeated fact ids collapse to one visible instance (first wins).
+  // The current request is pinned last, so its id is reserved up front.
+  const seen = new Set()
+  if (typeof current.id === 'string') seen.add(current.id)
+  const deduped = []
+  const uniqueTail = []
+  for (const message of tail) {
+    if (typeof message.id === 'string') {
+      if (seen.has(message.id)) {
+        deduped.push(message.id)
+        continue
+      }
+      seen.add(message.id)
+    }
+    uniqueTail.push(message)
+  }
+  const tailCosts = uniqueTail.map(measure)
+  if (tailCosts.some(cost => cost === null)) return diagnostics('bad-tokenizer')
+
+  // F13: optional exchanges drop oldest first, whole groups only. A unit is
+  // one user message, or one assistant exchange: its call(s), their results
+  // and any hook-time continuations that follow. A tool message joins the
+  // preceding unit only when that unit's head is an assistant, so a group is
+  // never split across units and a partial group is never dropped.
+  const units = []
+  for (let index = 0; index < uniqueTail.length; index++) {
+    const message = uniqueTail[index]
+    const head = units.length > 0 ? uniqueTail[units[units.length - 1].indices[0]] : null
+    if (message.role === 'tool' && head && head.role === 'assistant') {
+      units[units.length - 1].indices.push(index)
+    } else {
+      units.push({indices: [index]})
+    }
+  }
+  const unitCosts = units.map(unit => unit.indices.reduce((sum, index) => sum + tailCosts[index], 0))
+  const dropped = []
+  let tailTotal = tailCosts.reduce((sum, cost) => sum + cost, 0)
+  let droppedUnits = 0
+  while (mapCost + waypointCost + tailTotal > available) {
+    if (droppedUnits >= units.length) break // pinned content alone exceeds it
+    for (const index of units[droppedUnits].indices) {
+      const id = uniqueTail[index].id
+      if (typeof id === 'string') dropped.push(id)
+    }
+    tailTotal -= unitCosts[droppedUnits]
+    droppedUnits++
+  }
+  const droppedSet = new Set()
+  for (let unit = 0; unit < droppedUnits; unit++) {
+    for (const index of units[unit].indices) droppedSet.add(uniqueTail[index])
+  }
+  const keptTail = uniqueTail.filter(message => !droppedSet.has(message))
+
+  return {
+    request: {...request, messages: [...system, mapNote, ...waypointNotes, ...keptTail, current]},
+    bypass: null,
+    budget: {
+      mode: 'exact',
+      available,
+      envelope,
+      current: currentCost,
+      map: mapCost,
+      waypoints: waypointCost,
+      tail: tailTotal,
+      dropped,
+      deduped
+    }
+  }
+}
+
+export function computeBudget({context, outputReserve = 0, hostEnvelope = 0, safetyMargin = 0, mandatory = {}, optional = {}, tokenizer = null} = {}) {
+  const values = [context, outputReserve, hostEnvelope, safetyMargin]
+  if (values.some(value => !Number.isFinite(value) || value < 0)) return {ok: false, reason: 'bad-budget-input'}
+  const available = context - outputReserve - hostEnvelope - safetyMargin
+  const mandatoryTotal = Object.values(mandatory).reduce((sum, value) => sum + (Number.isFinite(value) && value >= 0 ? value : 0), 0)
+  const diagnostics = {available, mandatory: mandatoryTotal, optional: Object.values(optional).reduce((sum, value) => sum + (Number.isFinite(value) && value >= 0 ? value : 0), 0), tokenizer: tokenizer ? 'counted' : 'diagnostic'}
+  if (mandatoryTotal > available) return {ok: false, reason: 'budget-overflow:mandatory', diagnostics}
+  return {ok: true, reason: null, diagnostics}
+}
+
+export function applyBudget({mandatory = {}, optional = [], available = 0, tokenizer = null} = {}) {
+  if (!Number.isFinite(available) || available < 0) return {items: [], bypass: 'bad-budget-input'}
+  const mandatoryTotal = Object.values(mandatory).reduce((sum, value) => sum + value, 0)
+  if (mandatoryTotal > available) return {items: [], bypass: 'budget-overflow:mandatory'}
+  const seen = new Set()
+  const items = optional.filter(item => {
+    if (!item || (item.id && seen.has(item.id))) return false
+    if (item?.id) seen.add(item.id)
+    return true
+  })
+  let total = mandatoryTotal + items.reduce((sum, item) => sum + (item.cost ?? 0), 0)
+  while (total > available && items.length) total -= items.pop().cost ?? 0
+  if (total > available) return {items: [], bypass: 'budget-overflow:mandatory'}
+  return {items, bypass: null, diagnostic: tokenizer ? 'tokenizer-counted' : 'diagnostic-no-tokenizer'}
 }

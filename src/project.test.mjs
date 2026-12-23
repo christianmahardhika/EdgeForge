@@ -3,7 +3,7 @@
 // Synthetic fixtures only: explicit string markers and synthetic message ids.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {projectRequest} from './project.mjs'
+import {projectRequest, computeBudget, applyBudget} from './project.mjs'
 
 // Synthetic A-B-A fixture. Ownership is decided exclusively by message id:
 // A owns m1-m3 and m7-m10, B owns m4-m6. System messages are host envelope
@@ -344,9 +344,14 @@ test('selected waypoint notes are emitted for active and preserved paths only', 
   assert.match(serialized, /C Old \[archived\]/)
   assert.doesNotMatch(serialized, /archived body/)
   // Deterministic order: map note, then waypoint notes, then the active tail.
+  // Injected notes carry array content (host contract, D-lane run-2), so note
+  // text is extracted from string or text-part arrays.
+  const noteText = (m) => typeof m.content === 'string' ? m.content
+    : Array.isArray(m.content) ? m.content.map((p) => (p && typeof p.text === 'string') ? p.text : '').join('\n')
+    : ''
   const messages = result.request.messages
-  const mapIndex = messages.findIndex(m => typeof m.content === 'string' && m.content.startsWith('[CMP map]'))
-  const waypointIndex = messages.findIndex(m => typeof m.content === 'string' && m.content.startsWith('[CMP waypoint A]'))
+  const mapIndex = messages.findIndex(m => noteText(m).startsWith('[CMP map]'))
+  const waypointIndex = messages.findIndex(m => noteText(m).startsWith('[CMP waypoint A]'))
   const tailIndex = messages.findIndex(m => m.id === 'm1')
   assert.ok(mapIndex >= 0 && waypointIndex > mapIndex && tailIndex > waypointIndex)
   assert.deepEqual(request, requestBefore)
@@ -378,4 +383,369 @@ test('a group split across paths bypasses instead of dropping a member', () => {
   assert.equal(result.bypass, 'split-group:c1')
   assert.equal(result.request, request)
   assert.deepEqual(request, before)
+})
+
+// ---- hook-time tool continuation (LN-023, D re-grade lane) ------------------
+// Observed live: the host sends tool messages at context-hook time carrying
+// exactly ["role","content"] — no id, no tool_call_id — and restores the tool
+// envelope on the wire. The projection accepts such a message as pass-through
+// and decides its fate positionally: it inherits the fate of the assistant it
+// continues (kept when that assistant is on the active path, dropped with it
+// otherwise; bypassed when there is no preceding assistant).
+function hookFixture() {
+  const messages = [
+    {role: 'system', content: 'HOST-SYSTEM-PROMPT'},
+    {role: 'user', content: 'A-UTC requirement', id: 'h1'},
+    {role: 'assistant', content: 'working on it', id: 'h2'},
+    {role: 'tool', content: 'TOOL-RESULT-PAYLOAD'},
+    {role: 'user', content: 'CURRENT-REQUEST-CONTINUE', id: 'h3'}
+  ]
+  const request = {model: 'test-model', messages, system: 'HOST-INSTRUCTIONS'}
+  const binding = {
+    active: 'A',
+    paths: [
+      {id: 'A', title: 'Export', state: 'full', messageIds: ['h1', 'h2', 'h3']},
+      {id: 'B', title: 'Docs', state: 'preserved', messageIds: []}
+    ]
+  }
+  return {request, binding}
+}
+
+test('a hook-time tool continuation passes through under its assistant fate', () => {
+  const {request, binding} = hookFixture()
+  const before = structuredClone(request)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  // The tool message is kept exactly once, verbatim (role and content).
+  const tools = result.request.messages.filter((m) => m.role === 'tool')
+  assert.equal(tools.length, 1)
+  assert.deepEqual(tools[0], {role: 'tool', content: 'TOOL-RESULT-PAYLOAD'})
+  // The active history and the current request are preserved.
+  const serialized = JSON.stringify(result.request.messages)
+  assert.match(serialized, /A-UTC requirement/)
+  assert.match(serialized, /CURRENT-REQUEST-CONTINUE/)
+  // Input untouched.
+  assert.deepEqual(request, before)
+})
+
+test('a hook-time tool continuation drops with a non-active assistant', () => {
+  const {request, binding} = hookFixture()
+  // Move the assistant h2 to path B: the tool it continues drops with it.
+  binding.paths[0].messageIds = binding.paths[0].messageIds.filter((id) => id !== 'h2')
+  binding.paths[1].messageIds.push('h2')
+  const before = structuredClone(request)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  const serialized = JSON.stringify(result.request.messages)
+  assert.doesNotMatch(serialized, /TOOL-RESULT-PAYLOAD/)
+  // The active user message is still kept.
+  assert.match(serialized, /A-UTC requirement/)
+  assert.deepEqual(request, before)
+})
+
+test('a tool continuation with no preceding assistant bypasses', () => {
+  const {request, binding} = hookFixture()
+  // Remove the assistant h2: the tool has no preceding assistant to inherit.
+  request.messages = [request.messages[0], request.messages[1], request.messages[3], request.messages[4]]
+  const before = structuredClone(request)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, 'unpaired-tool:2')
+  assert.equal(result.request, request)
+  assert.deepEqual(request, before)
+})
+
+test('a trailing tool continuation is accepted as the current request', () => {
+  const {request, binding} = hookFixture()
+  // Drop h3 so the tool message is the last message (the current request).
+  request.messages = [request.messages[0], request.messages[1], request.messages[2], request.messages[3]]
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  const messages = result.request.messages
+  const current = messages[messages.length - 1]
+  assert.equal(current.role, 'tool')
+  assert.equal(current.content, 'TOOL-RESULT-PAYLOAD')
+  // Kept exactly once.
+  assert.equal(messages.filter((m) => m.role === 'tool').length, 1)
+})
+
+test('other envelope checks still apply to tool continuations', () => {
+  const {request, binding} = hookFixture()
+  // An unknown field on the tool continuation still bypasses with its index.
+  request.messages[3].extraField = 'nope'
+  const before = structuredClone(request)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, 'unknown-envelope:3')
+  assert.equal(result.request, request)
+  assert.deepEqual(request, before)
+})
+
+// ---- F11-F15: residual budget, pinned fields, whole-group dropping --------
+// The budget is opt-in (binding.budget). Reserved fields — output reserve,
+// host envelope, current request, safety margin — are subtracted from the
+// context exactly once each; the residual is the content budget. Mandatory
+// content (map, waypoints) is pinned and never trimmed. Optional tail
+// exchanges drop oldest first, whole groups only. Without a tokenizer the
+// budget is diagnostic: no token claim.
+
+// Character-count tokenizer: deterministic and dependency-free.
+const charTokenize = (text) => text.length
+
+// Mirrors the implementation's measurement: strings tokenize as-is, every
+// other value tokenizes as its JSON serialization.
+const measureOf = (value, tokenize) =>
+  tokenize(typeof value === 'string' ? value : JSON.stringify(value))
+
+// Host envelope cost from first principles: request.system, request.
+// instructions, request.tools and every system message, each measured once.
+function envelopeCost(request, tokenize) {
+  let total = 0
+  for (const field of ['system', 'instructions', 'tools']) {
+    if (request[field] !== undefined) total += measureOf(request[field], tokenize)
+  }
+  for (const message of request.messages) {
+    if (message.role === 'system') total += measureOf(message, tokenize)
+  }
+  return total
+}
+
+// Immutability snapshot for budget tests: structuredClone cannot carry the
+// tokenizer function, so data fields are deep-cloned and the function is
+// kept by reference (deepEqual compares function references by identity).
+function preState(request, binding) {
+  const snapshot = { ...binding }
+  if (binding.paths !== undefined) snapshot.paths = structuredClone(binding.paths)
+  if (binding.waypoints !== undefined) snapshot.waypoints = structuredClone(binding.waypoints)
+  if (binding.budget !== undefined && typeof binding.budget === 'object') {
+    snapshot.budget = { ...binding.budget }
+  }
+  return {request: structuredClone(request), binding: snapshot}
+}
+
+test('F11 the residual budget subtracts each reserved field exactly once', () => {
+  const {request, binding} = fixture()
+  const tokenize = charTokenize
+  binding.budget = {context: 100000, output: 100, margin: 50, tokenize}
+  const before = preState(request, binding)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  const budget = result.budget
+  assert.equal(budget.mode, 'exact')
+  // The residual identity: each reserved field appears exactly once. A
+  // double-subtraction bug would change every term below.
+  const envelope = envelopeCost(request, tokenize)
+  const current = measureOf(request.messages.at(-1), tokenize)
+  assert.equal(budget.available, 100000 - 100 - envelope - current - 50)
+  assert.equal(budget.envelope, envelope)
+  assert.equal(budget.current, current)
+  // Mandatory content is measured once each; nothing drops at this budget.
+  assert.ok(budget.map >= 0)
+  assert.equal(budget.waypoints, 0) // the fixture carries no waypoint notes
+  assert.equal(budget.tail, measureOf(request.messages[1], tokenize)
+    + measureOf(request.messages[2], tokenize)
+    + measureOf(request.messages[3], tokenize)
+    + measureOf(request.messages[7], tokenize)
+    + measureOf(request.messages[8], tokenize)
+    + measureOf(request.messages[9], tokenize))
+  assert.deepEqual(budget.dropped, [])
+  assert.deepEqual(budget.deduped, [])
+  assert.ok(budget.map + budget.waypoints + budget.tail <= budget.available)
+  assert.deepEqual(request, before.request)
+  assert.deepEqual(binding, before.binding)
+})
+
+test('F11 a malformed budget bypasses with a reason', () => {
+  const cases = [
+    {context: -1, output: 0, margin: 0, tokenize: charTokenize},  // non-positive context
+    {context: 100.5, output: 0, margin: 0, tokenize: charTokenize}, // non-integer context
+    {context: 1000, output: -1, margin: 0, tokenize: charTokenize}, // negative reserve
+    {context: 1000, output: 0, margin: -5, tokenize: charTokenize}, // negative margin
+    {context: 1000, output: 0, margin: 0, tokenize: 'yes'},         // non-function tokenizer
+    true,                                                          // not an object
+    {context: 1000, output: 0},                                    // missing margin
+    {output: 0, margin: 0, tokenize: charTokenize}                 // missing context
+  ]
+  for (const budget of cases) {
+    const {request, binding} = fixture()
+    binding.budget = budget
+    const before = preState(request, binding)
+    const result = projectRequest(request, binding)
+    assert.equal(result.bypass, 'bad-budget')
+    assert.equal(result.request, request) // untouched
+    assert.deepEqual(request, before.request)
+    assert.deepEqual(binding, before.binding)
+  }
+})
+
+test('F12 mandatory fields are pinned: overflow surfaces as a reason, never trimmed', () => {
+  // Reserved-field overflow: the host envelope alone exhausts the context.
+  const first = fixture()
+  first.request.messages[0].content = 'X'.repeat(4000)
+  first.request.system = 'X'.repeat(4000)
+  first.binding.budget = {context: 2000, output: 500, margin: 100, tokenize: charTokenize}
+  const firstBefore = preState(first.request, first.binding)
+  const firstResult = projectRequest(first.request, first.binding)
+  assert.equal(firstResult.bypass, 'budget-overflow:envelope')
+  assert.equal(firstResult.request, first.request) // untouched: no trimming applied
+  assert.deepEqual(first.request, firstBefore.request)
+  assert.deepEqual(first.binding, firstBefore.binding)
+
+  // Pinned waypoint content cannot be trimmed either: explicit overflow.
+  const second = fixture()
+  second.binding.waypoints = {A: 'w'.repeat(3000)}
+  second.binding.budget = {context: 400, output: 0, margin: 0, tokenize: charTokenize}
+  const secondBefore = preState(second.request, second.binding)
+  const secondResult = projectRequest(second.request, second.binding)
+  assert.equal(secondResult.bypass, 'budget-overflow:waypoints')
+  assert.equal(secondResult.request, second.request)
+  assert.deepEqual(second.request, secondBefore.request)
+  assert.deepEqual(second.binding, secondBefore.binding)
+
+  // On success the pinned waypoint survives verbatim: no truncation.
+  const third = fixture()
+  third.binding.waypoints = {A: 'goal: ship export'}
+  third.binding.budget = {context: 100000, output: 0, margin: 0, tokenize: charTokenize}
+  const thirdResult = projectRequest(third.request, third.binding)
+  assert.equal(thirdResult.bypass, null)
+  // The pinned waypoint note survives verbatim, newline included.
+  const note = thirdResult.request.messages.find(
+    (m) => Array.isArray(m.content) && m.content[0]?.text?.startsWith('[CMP waypoint A]')
+  )
+  assert.ok(note, 'the waypoint note is present')
+  assert.equal(note.content[0].text, '[CMP waypoint A]\ngoal: ship export')
+})
+
+test('F13 oldest optional exchanges drop whole; groups stay intact', () => {
+  const {request, binding} = fixture()
+  const tokenize = charTokenize
+  // Active tail units, oldest first: m1 user, group(c1: m2+m3), m7 user,
+  // group(c3: m8+m9). The current request is m10. Size the context so only
+  // the newest group fits beside the pinned map note.
+  const probe = projectRequest(request, {
+    active: binding.active, paths: binding.paths,
+    budget: {context: 1e9, output: 0, margin: 0, tokenize}
+  })
+  assert.equal(probe.bypass, null)
+  const mapNote = probe.request.messages.find(
+    (m) => Array.isArray(m.content) && m.content[0]?.text?.startsWith('[CMP map]')
+  )
+  assert.ok(mapNote, 'the map note is present')
+  const context = probe.budget.envelope + probe.budget.current + measureOf(mapNote, tokenize)
+    + measureOf(request.messages[8], tokenize) + measureOf(request.messages[9], tokenize)
+  binding.budget = {context, output: 0, margin: 0, tokenize}
+  const before = preState(request, binding)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  // The three oldest units drop whole, oldest first; the newest group stays.
+  assert.deepEqual(result.budget.dropped, ['m1', 'm2', 'm3', 'm7'])
+  const ids = result.request.messages.map((m) => m.id)
+  assert.ok(!ids.includes('m1'))
+  assert.ok(!ids.includes('m2'))
+  assert.ok(!ids.includes('m3'))
+  assert.ok(!ids.includes('m7'))
+  assert.ok(ids.includes('m8'))
+  assert.ok(ids.includes('m9'))
+  // No partial group: the retained c3 result is contiguous with its call m8.
+  const assistantIndex = result.request.messages.findIndex((m) => m.id === 'm8')
+  assert.ok(assistantIndex >= 0)
+  const toolIndex = result.request.messages.findIndex((m) => m.id === 'm9')
+  assert.equal(toolIndex, assistantIndex + 1)
+  assert.equal(result.request.messages[toolIndex].tool_call_id, 'c3')
+  // The current request is still last.
+  assert.equal(result.request.messages.at(-1).id, 'm10')
+  assert.deepEqual(request, before.request)
+  assert.deepEqual(binding, before.binding)
+})
+
+test('F13 a parallel group never splits when exchanges drop', () => {
+  const {request, binding} = parallelFixture()
+  const tokenize = charTokenize
+  // p1 user, group(c1+c2: p2+p3+p4), current p5. Drop the user exchange and
+  // keep the parallel group whole: both results stay with their call.
+  const probe = projectRequest(request, {
+    active: binding.active, paths: binding.paths,
+    budget: {context: 1e9, output: 0, margin: 0, tokenize}
+  })
+  assert.equal(probe.bypass, null)
+  const mapNote = probe.request.messages.find(
+    (m) => Array.isArray(m.content) && m.content[0]?.text?.startsWith('[CMP map]')
+  )
+  const groupCost = measureOf(request.messages[1], tokenize)
+    + measureOf(request.messages[2], tokenize)
+    + measureOf(request.messages[3], tokenize)
+  const context = probe.budget.envelope + probe.budget.current + measureOf(mapNote, tokenize) + groupCost
+  binding.budget = {context, output: 0, margin: 0, tokenize}
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  assert.deepEqual(result.budget.dropped, ['p1'])
+  const ids = result.request.messages.map((m) => m.id)
+  assert.ok(!ids.includes('p1'))
+  // Both results and the call survive together, in provider order.
+  assert.ok(ids.includes('p2'))
+  assert.ok(ids.includes('p3'))
+  assert.ok(ids.includes('p4'))
+  const assistantIndex = result.request.messages.findIndex((m) => m.id === 'p2')
+  assert.equal(result.request.messages[assistantIndex + 1].tool_call_id, 'c2')
+  assert.equal(result.request.messages[assistantIndex + 2].tool_call_id, 'c1')
+})
+
+test('F14 repeated fact ids collapse to one visible instance', () => {
+  const {request, binding} = fixture()
+  // Repeat the m1 fact with the same id (a repeated fact id, not a new fact).
+  request.messages.splice(2, 0, {role: 'user', content: 'A-UTC requirement (repeated)', id: 'm1'})
+  binding.budget = {context: 100000, output: 0, margin: 0, tokenize: charTokenize}
+  const before = preState(request, binding)
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  const instances = result.request.messages.filter((m) => m.id === 'm1')
+  assert.equal(instances.length, 1)
+  assert.equal(instances[0].content, 'A-UTC requirement') // first instance wins
+  assert.ok(result.budget.deduped.includes('m1'))
+  assert.deepEqual(request, before.request)
+  assert.deepEqual(binding, before.binding)
+})
+
+test('F15 without a tokenizer the budget is diagnostic: no token claim', () => {
+  const {request, binding} = fixture()
+  binding.budget = {context: 1000, output: 100, margin: 0} // no tokenize
+  const before = structuredClone({request, binding})
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  assert.equal(result.budget.mode, 'diagnostic')
+  assert.equal(result.budget.reason, 'no-tokenizer')
+  assert.equal(result.budget.envelope, undefined) // no token claim
+  assert.equal(result.budget.current, undefined)
+  // The projection is identical to the no-budget shape: nothing acted on.
+  const plain = projectRequest(request, {active: binding.active, paths: binding.paths})
+  assert.deepEqual(result.request, plain.request)
+  assert.deepEqual(request, before.request)
+  assert.deepEqual(binding, before.binding)
+})
+
+test('F15 a broken tokenizer degrades to diagnostics, never a guess', () => {
+  const {request, binding} = fixture()
+  binding.budget = {context: 1000, output: 0, margin: 0, tokenize: () => 'not-a-number'}
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  assert.equal(result.budget.mode, 'diagnostic')
+  assert.equal(result.budget.reason, 'bad-tokenizer')
+
+  const throwing = fixture()
+  throwing.binding.budget = {
+    context: 1000, output: 0, margin: 0,
+    tokenize: () => { throw new Error('boom') }
+  }
+  const broken = projectRequest(throwing.request, throwing.binding)
+  assert.equal(broken.bypass, null)
+  assert.equal(broken.budget.mode, 'diagnostic')
+  assert.equal(broken.budget.reason, 'bad-tokenizer')
+})
+
+test('no budget option leaves the projection unchanged and the budget null', () => {
+  const {request, binding} = fixture()
+  const before = structuredClone({request, binding})
+  const result = projectRequest(request, binding)
+  assert.equal(result.bypass, null)
+  assert.equal(result.budget, null)
+  assert.deepEqual(request, before.request)
+  assert.deepEqual(binding, before.binding)
 })

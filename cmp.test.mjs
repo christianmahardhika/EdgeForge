@@ -302,7 +302,8 @@ const projectionFixture = () => ({
   paths: [
     {id: 'A', title: 'Export', state: 'full', messageIds: ['m1', 'm2', 'm3', 'm5']},
     {id: 'B', title: 'Docs', state: 'preserved', messageIds: ['m4']}
-  ]
+  ],
+  waypoints: {A: {goal: 'UTC export', next: 'run tests'}}
 })
 const projectionMessages = () => [
   {role: 'user', content: 'A-UTC requirement', id: 'm1'},
@@ -332,6 +333,8 @@ test('D12 opt-in projection applies for allowed agents only', async () => {
   await callback(allowedEvent)
   const serialized = JSON.stringify(allowedEvent.messages)
   assert.match(serialized, /\[CMP map\]/)
+  assert.match(serialized, /CMP waypoint A/) 
+  assert.match(serialized, /UTC export/)
   assert.match(serialized, /A-UTC requirement/)
   assert.doesNotMatch(serialized, /B-TZ detour/)
   assert.equal(allowedEvent.messages[allowedEvent.messages.length - 1].content, 'CURRENT-REQUEST')

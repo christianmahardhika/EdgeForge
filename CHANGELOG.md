@@ -4,6 +4,13 @@ All notable changes to `opencode-edgeforge` are documented here.
 
 ## [Unreleased]
 
+### Release limits and evidence
+
+- Published the supported matrix: the D18 GO is limited to OpenCode `2.6.5` with `strataobs` on the tested projection arm.
+- Documented that native-summary filtering is unproven because post-compaction summaries resurrected B detail.
+- Documented opt-out/recovery and the untrusted-note boundary.
+- No live benchmark results or general provider/model performance claims are made; synthetic/unit evidence remains distinct from trials.
+
 ### Branding
 
 - Product name introduced: **EdgeForge**.

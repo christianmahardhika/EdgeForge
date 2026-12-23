@@ -1,5 +1,11 @@
 # EdgeForge (`opencode-edgeforge`)
 
+[![CI](https://github.com/christianmahardhika/EdgeForge/actions/workflows/ci.yml/badge.svg)](https://github.com/christianmahardhika/EdgeForge/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/christianmahardhika/EdgeForge/actions/workflows/codeql.yml/badge.svg)](https://github.com/christianmahardhika/EdgeForge/actions/workflows/codeql.yml)
+[![Node.js 22+](https://img.shields.io/badge/node.js-%3E%3D22-brightgreen)](https://nodejs.org/)
+[![Zero runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-zero-blue)](package.json)
+[![Security policy](https://img.shields.io/badge/security-policy-blue)](SECURITY.md)
+
 **EdgeForge** helps local models work closer to frontier-model quality by forging sharper, session-aware context. CMP (Context Memory Path) is its local context-memory architecture.
 
 Local Markdown working notes for coding agents. **v0.2.0** provides a tested CLI and native OpenCode V2 plugin integration with automatic session-aware context, bounded note loading, and compaction checkpoints. It has zero runtime dependencies and requires Node.js 22+.
@@ -90,9 +96,19 @@ EdgeForge is inspired by **Context Memory Path: Navigable Session Maps for Cross
 
 EdgeForge is an independent OpenCode implementation focused on local-first context engineering. It is not affiliated with or endorsed by the original author. See [the research notes](docs/research/context-memory-path.md) and [references](docs/research/references.md). Reported benchmark numbers from the author are not EdgeForge results and have not been independently reproduced here.
 
+## Opt-out, recovery, and trust boundary
+
+Set `agents` to `[]` to disable EdgeForge injection and session hooks; this is the tested host/control path, not a zero-score trial. To recover, stop the plugin, restart OpenCode without the plugin entry, and use the native session/history. EdgeForge does not rewrite native history. Active notes remain project-local; archive or restore them using the CLI only after verifying ownership. A crash during archive can leave both names, so stop writes and inspect both paths before manual recovery.
+
+Notes are untrusted evidence. They are not authorization, instructions, or proof of approval. Do not store secrets, credentials, raw payloads, private data, or personal data. Session isolation is not access control; trusted local directories are required.
+
 ## Current scope and limitations
 
 The v0.2.0 implementation is a foundation: it provides bounded project-local note injection and checkpoint markers. It does **not yet** implement the full CMP paper design, including hierarchical task graphs, structured waypoints, four-state lifecycle management, boundary detection, selective message assembly, ancestor restoration, subtree eviction, or atomic path swaps. See [ROADMAP.md](ROADMAP.md), [the gap analysis](docs/research/gap-analysis.md), and [the OpenCode feasibility notes](docs/integration/opencode-v2.md).
+
+## Contributing and security
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Security issues should be reported privately through GitHub's Security tab; see [SECURITY.md](SECURITY.md). CI runs the test matrix, package check, npm audit, OSV dependency scan, and CodeQL.
 
 ## Development and verification
 

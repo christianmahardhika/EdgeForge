@@ -14,6 +14,13 @@ function legacy() {
   return `legacy: ${root}/${activePath}`
 }
 function run(cmd,id,...extra) {
+  if (['branch','return','switch','checkpoint','load','search'].includes(cmd)) {
+    if (!validId(id)) throw new Error('Invalid session-id')
+    if (cmd === 'search') return `${root}/sessions` 
+    if (cmd === 'branch' && !validId(extra[0])) throw new Error('Invalid path-id')
+    if (['return','switch','checkpoint','load'].includes(cmd) && !validId(extra[0])) throw new Error('Invalid path-id')
+    return `${cmd}:${id}:${extra[0]}`
+  }
   if (!['start','status','archive'].includes(cmd) || !validId(id) || extra.length) {
     throw new Error('Usage: opencode-cmp start|status|archive <session-id>')
   }

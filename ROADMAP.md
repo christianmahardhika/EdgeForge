@@ -14,12 +14,13 @@ EdgeForge is an independent, local-first implementation of Context Memory Path (
 - [x] Zero runtime dependencies.
 - [x] Project-local Markdown storage.
 - [x] Session-isolated CLI notes.
-- [x] Native OpenCode V2 plugin discovery verified on OpenCode 2.6.4.
-- [x] Native session context hook using `sessionID`.
-- [x] Bounded note injection with Goal/Next steps prioritization.
-- [x] Deduplicated compaction checkpoint marker.
-- [x] Legacy CLI/storage compatibility.
-- [x] Documentation and attribution foundation.
+- [x] Native OpenCode V2 plugin discovery observed on OpenCode 2.6.4 (runtime trace; not a support matrix entry).
+- [x] Native session context hook using `sessionID` (unit tests).
+- [x] Bounded note injection with Goal/Next steps prioritization (unit tests).
+- [x] Deduplicated compaction checkpoint marker (unit tests).
+- [x] Legacy CLI/storage compatibility (CLI tests).
+- [x] Documentation and attribution foundation (repository docs).
+- [x] Projection feasibility GO for OpenCode 2.6.5 / `strataobs` (D18 run 5 trace; summary-mode caveat applies).
 
 ## Research goals and release gates
 

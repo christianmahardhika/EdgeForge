@@ -21,5 +21,5 @@
 - [x] **C17** | `index.mjs` | Update guide to primary bin ⇒ guide includes opencode-edgeforge once
 - [x] **C18** | `cmp.test.mjs` | Exercise disposal after reload ⇒ each registered hook disposed once
 - [x] **C19** | `SPEC.md` | Correct CMP expansion and cite excerpt ⇒ Context Memory Path, no performance attribution
-- [ ] **C20** | `bench/out/repair.md` | Repeat B manual summary on R ⇒ native summary retained and checkpoint unique
-- [ ] **C21** | `bench/out/repair.md` | Disable repaired plugin and replay ⇒ no plugin markers or session writes
+- [x] **C20** | `bench/out/repair.md` | Repeat B manual summary on R ⇒ native summary retained and checkpoint unique
+- [x] **C21** | `bench/out/repair.md` | Disable repaired plugin and replay ⇒ no plugin markers or session writes

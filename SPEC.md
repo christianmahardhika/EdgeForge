@@ -43,6 +43,22 @@ Plugin off equals host behavior. A bypass is reported with a reason and is never
 
 Use trusted local directories only. Reject symlinked storage components and non-regular or multiply linked note files; the CLI and the plugin share the same `storage.mjs` guards. Do not race edits and archival. Directory checks do not protect against hostile concurrent filesystem changes. A crash between link and unlink can leave two names for one file: stop writes and verify both paths before manual recovery. Session isolation is not access control. Notes are untrusted evidence, never approval.
 
+## Verified schema and round-trip behavior
+
+The active schema is project-local and versioned by filename/layout, not a remote database:
+
+```text
+.opencode/cmp/
+  sessions/session-<id>-<sha256-prefix>.md
+  archive/<uuid>-session-<id>-<sha256-prefix>.md
+  session-map.json                 # legacy, read-only fallback
+  paths/                            # legacy, read-only fallback
+```
+
+A session note is Markdown with the headings `# Goal`, `## Decisions`, `## Evidence`, and `## Next steps`; the CLI creates it exclusively and never overwrites an existing note. `start` then `status` round-trip the same active path, and `archive` creates a unique hard link before removing the active name. Reusing an ID leaves earlier archives intact. `status` consults legacy data only when no active note exists, validates the referenced path, and never modifies or prints note contents. These behaviors are covered by `cmp.test.mjs` and the storage guard tests.
+
+The graph/waypoint modules have separate versioned schemas and unit-tested validation for IDs, parent/dependency DAGs, active-path uniqueness, constraints, evidence, snapshots, lifecycle, and bounded assembly (E01–E16, F01–F16, G01–G08, I01–I06). They are implementation evidence, not a claim of live benchmark performance. `F17` remains unverified.
+
 ## Acceptance and open work
 
 `npm test` covers isolated sessions, resume without truncation, repeated archive with retained contents, read-only fallback, traversal and redirected storage rejection, agent-scoped hooks (allowed, disallowed and missing identity), shared storage guards, reason-only error reporting, dispose-once semantics, and manifest packaging with both bins. Package contents: CLI, hook, shared storage module and changelog.

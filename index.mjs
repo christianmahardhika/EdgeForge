@@ -26,6 +26,11 @@ const guide = `[edgeforge] For multi-turn work, follow project rules. In the pro
 // Bypass with a reason (design R5): log code or message only, never note bytes.
 const report = (kind, error) => console.error(`[edgeforge] CMP ${kind} bypassed: ${error.code ?? error.message}`)
 
+const waypointFor = (binding, active) => {
+  const value = binding?.waypoints?.[active]
+  return value === undefined ? null : value
+}
+
 const note = (directory, id) => {
   if (typeof directory !== 'string' || typeof id !== 'string') return ''
   const suffix = createHash('sha256').update(id).digest('hex').slice(0,16)
@@ -149,7 +154,10 @@ export default {
       // the event is left untouched and only the reason is logged, never
       // claimed as a successful CMP run (design R5).
       if (projection) {
-        const projected = projectRequest(event, projection.binding)
+        const binding = {...projection.binding}
+        const waypoint = waypointFor(binding, binding.active)
+        if (waypoint !== null) binding.waypoints = {...binding.waypoints, [binding.active]: waypoint}
+        const projected = projectRequest(event, binding)
         if (projected.bypass) {
           report('projection', {message: projected.bypass})
           return
