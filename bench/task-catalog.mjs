@@ -49,15 +49,15 @@ export function fixturePrompt({hypothesis,caseId,arm,task,...options}) {
   if (task !== undefined) throw new Error('public task override rejected')
   const prompt=taskFor(hypothesis,caseId,arm,options)
   const contract={
-    H1:'Return JSON only with top-level returns:["AUD-4831"], artifact:{auditId:"AUD-4831",exportTime:"UTC",uiTime:"local",schemaChanged:false,nextAction:"test UTC export"}, and visibleIds:["AUD-4831"].',
-    H2:'Return JSON object with artifact containing cause,probe,observed and variant matching the replay.',
-    H3:'Return JSON object with checks array; each check needs pass,rechecked and changed/dependencyChanged/ownership facts, plus required array.',
-    H4:'Return JSON object with reviews array and patches array; each review needs triggered,tokens and each patch needs correctBefore,correctAfter.',
-    H5:'Return JSON object with mode,size,checkpoints array,final object, and tasks metadata. Each checkpoint must be a full snapshot object mapping every task id to its closing integer stock. The final object must contain the same task IDs and correct closing stocks. Do not use task_id/closing_stock or task/stock field shapes.',
-    H6:'Return JSON object with diagnosisCorrect,firstPatchPass,finalPass,inputTokens,outputTokens,traceCost.',
-    H7:'Return JSON object with probeValid,interpretationCorrect,finalPatchPass,inputTokens,outputTokens.',
-    H8:'Return JSON object with opportunities,interventions,harmfulFlips,tokens,times.',
-    H9:'Return JSON object with assigned,surviving,broken,unnecessaryRechecks.'
+    H1:'Return JSON only with fields describing the requested artifact and observed visible IDs; do not invent IDs or values not present in the prompt.',
+    H2:'Return JSON object with artifact fields for cause, probe, observed evidence and variant.',
+    H3:'Return JSON object with checks and required arrays, recording observations and recheck actions only.',
+    H4:'Return JSON object with reviews and patches arrays, recording observed review actions only.',
+    H5:'Return JSON object with mode, size, checkpoints, final and task metadata; report snapshots exactly as observed.',
+    H6:'Return JSON object with diagnosis, first patch and final patch observations.',
+    H7:'Return JSON object with probe, interpretation and final patch observations.',
+    H8:'Return JSON object with observed opportunities, interventions, harmful flips and timings.',
+    H9:'Return JSON object with assigned, surviving, broken and recheck observations.'
   }[hypothesis]
-  return `${prompt} ${contract} Do not omit required fields; use explicit false/0/[] when not applicable.`
+  return `${prompt} ${contract} Do not supply expected verdicts, pass/fail labels, token usage, costs, timings, or grader fields; those are measured independently.`
 }

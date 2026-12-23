@@ -16,8 +16,20 @@ const validSessionId = value =>
 const validTaskId = value =>
   typeof value === 'string' && /^[A-Za-z0-9._:/-]{1,128}$/.test(value) && !hasControlOrTraversal(value)
 
-const isSecretSource = source =>
-  /(^|[\\/])(\.env(\..+)?|.*\.pem|.*\.key|id_rsa|id_ed25519|.*credentials.*|.*secret.*)$/i.test(source)
+const isSecretSource = source => {
+  const idx = Math.max(source.lastIndexOf('/'), source.lastIndexOf('\\'))
+  const base = (idx >= 0 ? source.slice(idx + 1) : source).toLowerCase()
+  return (
+    base === '.env' ||
+    base.startsWith('.env.') ||
+    base.endsWith('.pem') ||
+    base.endsWith('.key') ||
+    base === 'id_rsa' ||
+    base === 'id_ed25519' ||
+    base.includes('credentials') ||
+    base.includes('secret')
+  )
+}
 
 const isOutsideProjectRoot = (source, projectRoot) => {
   if (!source.startsWith('/')) return false

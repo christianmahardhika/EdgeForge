@@ -53,16 +53,19 @@ function pieceToUnicode(piece) {
   return out
 }
 
-// Resolve the tokenizer directory: explicit option, else the frozen manifest.
+// Resolve the tokenizer directory: explicit option, then a portable env path,
+// else the frozen manifest. The env path lets another host supply the same
+// frozen artifact without rewriting machine-specific manifest metadata.
 async function resolveTokenizerDir(options) {
-  if (options && typeof options.dir === 'string' && options.dir.length > 0) {
-    return resolve(options.dir)
-  }
+  const explicit = options && typeof options.dir === 'string' && options.dir.length > 0
+    ? options.dir
+    : process.env.EDGEFORGE_TOKENIZER_DIR
+  if (explicit) return resolve(explicit)
   const raw = await readFile(MANIFEST_PATH, 'utf8')
   const manifest = JSON.parse(raw)
   const path = manifest?.model?.tokenizer?.path
   if (typeof path !== 'string' || path.length === 0) {
-    throw new Error('manifest does not specify model.tokenizer.path')
+    throw new Error('manifest does not specify model.tokenizer.path; set EDGEFORGE_TOKENIZER_DIR')
   }
   return resolve(path)
 }
