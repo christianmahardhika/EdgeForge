@@ -12,7 +12,7 @@
 
 **EdgeForge** helps local models work closer to frontier-model quality by forging sharper, session-aware context. CMP (Context Memory Path) is its local context-memory architecture.
 
-Local Markdown working notes for coding agents. **v0.2.0** provides a tested CLI and native OpenCode V2 plugin integration with automatic session-aware context, bounded note loading, and compaction checkpoints. It has zero runtime dependencies and requires Node.js 22+.
+Local Markdown working notes for coding agents. **v0.3.0** provides a tested CLI, opt-in deterministic Evidence Brief (`opencode-edgeforge/brief`), and OpenCode V2 / Hermes adapter integration with bounded note loading and compaction checkpoints. It has zero runtime dependencies and requires Node.js 22+.
 
 ## Research: what should an agent remember?
 
@@ -108,7 +108,7 @@ Notes are untrusted evidence. They are not authorization, instructions, or proof
 
 ## Current scope and limitations
 
-The v0.2.0 implementation is a foundation: it provides bounded project-local note injection and checkpoint markers. It does **not yet** implement the full CMP paper design, including hierarchical task graphs, structured waypoints, four-state lifecycle management, boundary detection, selective message assembly, ancestor restoration, subtree eviction, or atomic path swaps. See [ROADMAP.md](ROADMAP.md), [the gap analysis](docs/research/gap-analysis.md), and [the OpenCode feasibility notes](docs/integration/opencode-v2.md).
+The v0.3.0 implementation is a foundation: it provides bounded project-local note injection and checkpoint markers. It does **not yet** implement the full CMP paper design, including hierarchical task graphs, structured waypoints, four-state lifecycle management, boundary detection, selective message assembly, ancestor restoration, subtree eviction, or atomic path swaps. See [ROADMAP.md](ROADMAP.md), [the gap analysis](docs/research/gap-analysis.md), and [the OpenCode feasibility notes](docs/integration/opencode-v2.md).
 
 ## Contributing and security
 
