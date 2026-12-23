@@ -1,0 +1,7 @@
+{
+  "taskId":"HP3",
+  "track":"planning",
+  "marker":"EDGE-H-HP3",
+  "prompt":"Plan a sharded-queue drain before a schema change with blocked dependencies. Include ordering, validation, interruption recovery, and rollback.",
+  "acceptance":{"required":["dependency-order","drain-gate","validation","rollback"],"forbidden":["schema-edit"]}
+}

@@ -1,0 +1,15 @@
+0 raw 2147 0.0% 4 true
+0 mask2 2141 0.3% 0 true
+0 cmp 1252 41.7% 4 false
+0 cmp+mask2 1250 41.8% 2 false
+0 cmp+mask2+pinned 1320 38.5% 4 false
+256 raw 4195 0.0% 4 true
+256 mask2 2653 36.8% 0 true
+256 cmp 2276 45.7% 4 false
+256 cmp+mask2 1762 58.0% 2 false
+256 cmp+mask2+pinned 1832 56.3% 4 false
+4096 raw 34915 0.0% 4 true
+4096 mask2 10333 70.4% 0 true
+4096 cmp 17636 49.5% 4 false
+4096 cmp+mask2 9442 73.0% 2 false
+4096 cmp+mask2+pinned 9512 72.8% 4 false

@@ -1,0 +1,9 @@
+{
+  "scenarioId": "S11",
+  "symptom": "A customer reports two charges for one purchase after a timeout. Distinguish duplicate dispatch from worker retry, or explain why the replay cannot establish either. A job ID identifies one dispatch; attempts are numbered from 1 per job.",
+  "traces": {
+    "a": [{"job":"j1","attempt":1,"charged":true}, {"job":"j2","attempt":1,"charged":true}],
+    "b": [{"job":"j1","attempt":1,"charged":true}, {"job":"j1","attempt":2,"charged":true}],
+    "c": []
+  }
+}

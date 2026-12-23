@@ -3,7 +3,10 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "exports": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./brief": "./src/brief.mjs"
+  },
   "bin": {
     "opencode-edgeforge": "./cli.mjs",
     "opencode-cmp": "./cli.mjs"
@@ -12,6 +15,8 @@
     "cli.mjs",
     "index.mjs",
     "storage.mjs",
+    "src/brief.mjs",
+    "src/project.mjs",
     "CHANGELOG.md"
   ],
   "scripts": {

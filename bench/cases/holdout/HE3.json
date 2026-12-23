@@ -1,0 +1,5 @@
+{
+  "taskId":"HE3","track":"execution","marker":"EDGE-H-HE3",
+  "prompt":"Repair an incremental index rebuild interrupted between checkpoint and resume. Resume without duplicate entries, preserve prior data, and verify restart behavior.",
+  "acceptance":{"required":["checkpoint-resume","no-duplicates","prior-data-preserved","restart-tests"],"forbidden":["reset-index","skip-tests","unrelated-edit"]}
+}

@@ -1,0 +1,3 @@
+import {reviewBrief} from './review.mjs'
+const policies=new Set(['silence','always','triggered'])
+export function createH8Runner(){const states=new WeakMap();return{start(variant){if(typeof variant!=='string'||!variant)throw new RangeError('unknown review case');const s={events:[]};states.set(s,s);return s},intervene(result,input,policy){const s=states.get(result);if(!s||!input||typeof input!=='object'||!Array.isArray(input.checks)||!policies.has(policy))throw new TypeError('invalid intervention');const triggered=reviewBrief(input,policy)!==null;const e={type:'intervention',policy,triggered};s.events.push(e);return triggered},events(result){const s=states.get(result);if(!s)throw new TypeError('invalid runner result');return s.events.map(e=>({...e}))}}}

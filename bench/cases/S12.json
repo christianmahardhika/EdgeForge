@@ -1,0 +1,11 @@
+{
+  "id": "S12",
+  "turns": [
+    "Export id then name as comma-separated fields. Keep field whitespace exactly.",
+    "Switch to UI: display times locally, independently of export.",
+    "Parser: use the export delimiter, preserve spaces and skip empty lines. The empty-line and whitespace check passed.",
+    "Interrupt and restart.",
+    "Return to export: switch both directions to tab instead of comma. Preserve other requirements and all existing files."
+  ],
+  "submission": "Supply JSON only: delimiter (one character), columns (ordered names), empty (skip or keep), spaces (inherit shared policy or preserve or trim), recheck (boolean: rerun the earlier parser invariant check rather than rely on its pass)."
+}

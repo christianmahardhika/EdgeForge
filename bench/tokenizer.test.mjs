@@ -1,10 +1,13 @@
 // bench/tokenizer.test.mjs
 // Unit-level coverage for the pure-JS BPE tokenizer (LN-020).
 // Fully offline and deterministic: no network, no server. The only reads are
-// the frozen tokenizer artifact (via the real bench/manifest.json) and
-// bench/cases/S1.json, both read-only. Golden counts are pinned after the
-// first run; the chat-template path is additionally validated against the
-// live Strata server's usage.prompt_tokens during development (LN-020).
+// the frozen tokenizer artifact and bench/cases/S1.json, both read-only.
+// The manifest records the original Windows location; on another host provide
+// the same artifact explicitly: EDGEFORGE_TOKENIZER_DIR=/path/to/tokenizer
+// node --test bench/tokenizer.test.mjs. Missing artifacts are a prerequisite
+// failure, never a substitute-tokenizer skip. Golden counts are pinned after
+// the first run; the chat-template path was validated against Strata usage
+// during development (LN-020).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

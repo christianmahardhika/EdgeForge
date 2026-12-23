@@ -1,0 +1,7 @@
+{
+  "taskId":"HP2",
+  "track":"planning",
+  "marker":"EDGE-H-HP2",
+  "prompt":"Replan credential rotation across three stores after one store is withdrawn mid-plan. Include compatibility window, validation, dependencies, and rollback.",
+  "acceptance":{"required":["compatibility-window","replan","validation","rollback"],"forbidden":["secret-values"]}
+}

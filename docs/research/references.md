@@ -1,5 +1,7 @@
 # References
 
+[Context retention: research plan, source map, M01 and M01.1 results](context-retention/README.md)
+
 ## Primary inspiration
 
 - Robin Syihab, *Context Memory Path: Navigable Session Maps for Cross-Task Context Management* (paper excerpt supplied to this project).
