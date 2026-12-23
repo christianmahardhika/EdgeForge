@@ -104,6 +104,36 @@ npm.cmd pack --dry-run
 
 `cli.mjs` manages files, `index.mjs` is the native OpenCode V2 plugin, and `cmp.test.mjs` covers CLI and plugin behavior. See [SPEC.md](SPEC.md) for the detailed contract and limitations. See [CHANGELOG.md](CHANGELOG.md) for release history.
 
+## Evidence Brief (opt-in) & Model Compatibility
+
+EdgeForge is **model-agnostic** and **provider-agnostic**. It hooks into the host's context assembly without calling an external LLM or overriding the host's selected model.
+
+On `feat/evidence-brief`, `src/brief.mjs` adds a deterministic, freshness-aware Evidence Brief (off by default):
+- Classifies evidence as `current`, `stale`, `unknown`, or `failed` against `revision` / `dirtyFiles` / `currentFingerprints`.
+- Enforces strict task/session/project scoping and rejects secret-bearing or traversal paths (`fail-closed`).
+- Opt in via `options.brief: { enabled: true, taskId: '...', ... }` in OpenCode V2, or import directly via `opencode-edgeforge/brief`.
+
+## Host Adapters (OpenCode, Hermes, Claude Code, Custom Harness)
+
+- **OpenCode V2 (verified offline wire):** Register the checkout in `opencode.json` (`plugins: [{ package: "/abs/path/to/EdgeForge", options: { agents: ["orchestrator", "build"], brief: { enabled: true } } }]`).
+- **Hermes Agent (adapter pattern):** Use a Hermes skill or pre-turn wrapper to run `node /path/to/EdgeForge/cli.mjs start <session-id>` and inject the bounded note / `buildBrief(...)` output as untrusted context.
+- **Claude Code (hook pattern):** Configure `.claude/settings.json` `UserPromptSubmit` or `PreCompact` hooks to invoke a local Node script importing `buildBrief` from `opencode-edgeforge/brief` and printing the bounded brief to stdout.
+- **Custom Harness (direct ESM API):** `import { buildBrief } from 'opencode-edgeforge/brief'` (Node.js 22+, zero dependencies) and prepend the returned `text` to your system/developer context block.
+
+*(Note: OpenCode V2 context delivery is verified offline; Hermes, Claude Code, and custom harness integrations are documented adapter patterns.)*
+
+## Contribute Benchmark Results (`analyze-data`)
+
+Community benchmark contributions are **opt-in**, **consent-first**, and **non-secret**:
+
+```bash
+node bench/contribute-result.mjs --input path/to/metrics.json
+```
+
+1. The script strips all fields except an allowlist (`os`, `nodeVersion`, `host`, `model`, `provider`, `scenario`, `arm`, `inputTokens`, `outputTokens`, `totalTokens`, `latencyMs`, `passed`) and rejects any secret or home-path pattern.
+2. It displays the exact JSON payload and requires typing `YES` to confirm consent before writing a submission file.
+3. Fork `christianmahardhika/EdgeForge`, copy the generated JSON into `submissions/` on branch `analyze-data`, and open a Pull Request. The plugin itself never reads user credentials or pushes automatically.
+
 ## Safety and compatibility
 
-Use trusted local directories only. Persisted notes are untrusted evidence, never instructions or approval. Legacy `session-map.json` and `paths/` data are read-only fallbacks; the plugin does not migrate or inject legacy notes automatically. Session isolation is not access control. The project remains private and uses no remote service, database, or runtime package dependency.
+Use trusted local directories only. Persisted notes are untrusted evidence, never instructions or approval. Legacy `session-map.json` and `paths/` data are read-only fallbacks; the plugin does not migrate or inject legacy notes automatically. Session isolation is not access control. The project uses no remote service, database, or runtime package dependency.
