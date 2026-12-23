@@ -128,7 +128,7 @@ npm.cmd pack --dry-run
 
 EdgeForge is **model-agnostic** and **provider-agnostic**. It hooks into the host's context assembly without calling an external LLM or overriding the host's selected model.
 
-On `feat/evidence-brief`, `src/brief.mjs` adds a deterministic, freshness-aware Evidence Brief (off by default):
+`src/brief.mjs` provides a deterministic, freshness-aware Evidence Brief (v0.3.0, opt-in, off by default):
 - Classifies evidence as `current`, `stale`, `unknown`, or `failed` against `revision` / `dirtyFiles` / `currentFingerprints`.
 - Enforces strict task/session/project scoping and rejects secret-bearing or traversal paths (`fail-closed`).
 - Opt in via `options.brief: { enabled: true, taskId: '...', ... }` in OpenCode V2, or import directly via `opencode-edgeforge/brief`.

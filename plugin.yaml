@@ -1,5 +1,5 @@
 name: edgeforge
-version: "0.1.0"
+version: "0.3.0"
 description: Hermes adapter for EdgeForge origin/main CMP runtime.
 author: Christian Mahardhika
 provides_tools:
